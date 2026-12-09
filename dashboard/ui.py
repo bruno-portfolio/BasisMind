@@ -246,7 +246,7 @@ def sidebar_brand() -> None:
 
 
 def plot(fig: go.Figure) -> None:
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
 
 
 def hero(title_html: str, tagline: str, chips: list[str]) -> None:

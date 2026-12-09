@@ -255,7 +255,7 @@ with tab_stats:
         .round(2)
     )
     stats.columns = ["Min", "Max", "Mean", "Std"]
-    st.dataframe(stats, use_container_width=True)
+    st.dataframe(stats, width="stretch")
 
     corr_cols = ["premium", "chicago", "usd_brl", "lineup_net", "exports", "spread"]
     corr = df[corr_cols].corr().round(2)
