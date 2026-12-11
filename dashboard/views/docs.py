@@ -54,7 +54,7 @@ with tab_glossary:
 | **Book** | Your current position: physical exposure vs long/short limits, current hedge vs target. The book never changes what the market says — it caps what you can do about it. |
 | **Sizing** | The suggested change in physical position, as % of capacity. Bounded ±25%, then capped by available book headroom. |
 | **Override** | A rule that replaces the score's recommendation when a pattern that rarely forgives shows up. Five exist; the most conservative one wins. |
-| **Modulation** | The book stepping in: at the long limit, INCREASE becomes HOLD; over-hedged, hedge increases are blocked. Always reported explicitly. |
+| **Modulation** | The book stepping in: at the long limit, INCREASE becomes HOLD; over-hedged, hedge increases are blocked; under-hedged, hedge cuts are blocked; sizing trimmed to the book headroom is flagged too. Always reported explicitly. |
 """)
 
 with tab_components:
@@ -113,8 +113,9 @@ with tab_overrides:
     note(
         "Scores average evidence; some situations must not be averaged. Each "
         "override encodes a pattern that experienced desks treat as non-negotiable. "
-        "When several fire, the lowest priority number — the most conservative — "
-        "wins, and the report names it."
+        "When several fire, each axis takes the lowest priority number that acts "
+        "on it, only if it is tighter than the score, and the report names the "
+        "dominant one."
     )
     st.markdown("""
 ### 1 · Logistics — `STRONG REDUCE (−30%)`
@@ -147,7 +148,7 @@ rich premium is a window to sell into, not a reason to hold.
 **Logic:** buyers have a cheaper origin one click away. Volume migrates to
 the US Gulf until Brazil reprices.
 
-### 5 · Chicago Spike — `HOLD physical · hedge +20pp`
+### 5 · Chicago Spike — `HOLD instead of buying · hedge +20pp`
 
 **Fires when:** Chicago rose more than 5% in 5 days **without** a confirmed
 fundamental narrative (drought, war, policy).
@@ -160,7 +161,7 @@ with tab_architecture:
     note(
         "A pure-Python decision core with zero I/O in the decision path — every "
         "function from signal to recommendation is deterministic and unit-tested "
-        "(128 behavior tests). Data ingestion, validation and persistence live in "
+        "(behavior tests run in CI). Data ingestion, validation and persistence live in "
         "separate modules."
     )
     st.markdown("""

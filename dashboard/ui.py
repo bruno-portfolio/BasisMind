@@ -3,6 +3,7 @@ import plotly.io as pio
 import streamlit as st
 
 from basismind.config import (
+    FREIGHT_ABNORMAL_WEIGHT_MODIFIER,
     SCORING_FISICO_FORTE,
     SCORING_FISICO_FRACO,
     SCORING_FISICO_MUITO_FORTE,
@@ -13,6 +14,9 @@ from basismind.config import (
     SCORING_WEIGHT_LINEUP,
     SCORING_WEIGHT_PREMIUM,
 )
+from basismind.engine import MarketInputs
+from basismind.overrides import evaluate_overrides
+from basismind.scoring import compute_scoring
 
 BG = "#0B0F17"
 SURFACE = "#131A26"
@@ -366,13 +370,59 @@ def score_gauge(score: float, classificacao: str, height: int = 260) -> go.Figur
     return fig
 
 
+def effective_weights(freight_is_abnormal: bool = False) -> dict[str, float]:
+    weights = {
+        "lineup": SCORING_WEIGHT_LINEUP,
+        "premio": SCORING_WEIGHT_PREMIUM,
+        "competitividade": SCORING_WEIGHT_COMPETITIVENESS
+        * (FREIGHT_ABNORMAL_WEIGHT_MODIFIER if freight_is_abnormal else 1.0),
+        "demanda": SCORING_WEIGHT_DEMAND,
+        "cambio": SCORING_WEIGHT_CAMBIO,
+    }
+    total = sum(weights.values())
+    return {key: weight / total for key, weight in weights.items()}
+
+
+def override_changed_action(inputs: MarketInputs) -> bool:
+    scoring = compute_scoring(
+        dt=inputs.dt,
+        var_semanal_lineup=inputs.var_semanal_lineup,
+        percentil_premium=inputs.percentil_premium,
+        spread_adjusted=inputs.spread_adjusted,
+        z_pace=inputs.z_pace,
+        var_cambio_5d=inputs.var_cambio_5d,
+        chicago_percentile=inputs.chicago_percentile,
+        chicago_is_spike=inputs.chicago_is_spike,
+        competitiveness_weight_modifier=(
+            FREIGHT_ABNORMAL_WEIGHT_MODIFIER if inputs.freight_is_abnormal else 1.0
+        ),
+    )
+    evaluation = evaluate_overrides(
+        var_semanal_lineup=inputs.var_semanal_lineup,
+        percentil_premium=inputs.percentil_premium,
+        spread_adjusted=inputs.spread_adjusted,
+        logistics_flag_active=inputs.logistics_flag_active,
+        logistics_reason=inputs.logistics_reason,
+        is_speculative_spike=inputs.chicago_is_spike,
+        narrativa_confirmada=inputs.narrativa_confirmada,
+        original_physical=scoring.physical,
+        original_hedge=scoring.hedge,
+    )
+    return (
+        evaluation.final_physical != evaluation.original_physical
+        or evaluation.final_hedge != evaluation.original_hedge
+    )
+
+
 def contribution_waterfall(
-    componentes: dict, score: float, height: int = 300
+    componentes: dict,
+    score: float,
+    height: int = 300,
+    freight_is_abnormal: bool = False,
 ) -> go.Figure:
-    names = [COMPONENT_LABELS[k] for k in COMPONENT_WEIGHTS]
-    contributions = [
-        componentes[k]["score"] * COMPONENT_WEIGHTS[k] / 100 for k in COMPONENT_WEIGHTS
-    ]
+    weights = effective_weights(freight_is_abnormal)
+    names = [COMPONENT_LABELS[k] for k in weights]
+    contributions = [componentes[k]["score"] * weights[k] for k in weights]
     fig = go.Figure(
         go.Waterfall(
             orientation="v",

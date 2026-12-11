@@ -229,7 +229,7 @@ with tab_zones:
 
     st.markdown("##### Override rules — when the score stops mattering")
     st.markdown("""
-| Priority | Override | Condition | Forced action |
+| Priority | Override | Condition | Action (if tighter than the score) |
 |---------:|----------|-----------|---------------|
 | 1 | **Logistics** | flag active (strike, congestion, loading collapse) | STRONG REDUCE (−30%) |
 | 2 | **Joint Drop** | line-up < −10% **and** premium < P40 | REDUCE (−20%) |
@@ -237,8 +237,8 @@ with tab_zones:
 | 4 | **Competitiveness** | adjusted spread > +15 USD/ton | REDUCE (−15%) |
 | 5 | **Chicago Spike** | >5% in 5d without confirmed narrative | HOLD physical, hedge +20pp |
 
-Lower priority number wins when several fire — the most conservative reading
-of the market prevails.
+On each axis, the lowest priority number that acts there wins — and only if
+it is tighter than the score.
 """)
 
     st.markdown("##### Hedge axis — driven by Chicago percentile")

@@ -21,7 +21,7 @@ hero(
     [
         "5 market signals",
         "5 override rules",
-        "128 behavior tests",
+        "behavior tests in CI",
         "Python 3.11",
         "MIT",
     ],
@@ -82,7 +82,8 @@ with c4:
         "step 4 — book",
         "Stay inside limits",
         "The recommendation is modulated by your current book: exposure limits cap "
-        "the sizing, and an over-hedged book blocks further hedge increases.",
+        "the sizing, an over-hedged book blocks hedge increases and an "
+        "under-hedged one blocks hedge cuts.",
     )
 
 st.markdown("")
@@ -116,7 +117,7 @@ with n1:
     card(
         "decide",
         "Decision Engine →",
-        "Six curated scenarios — from calm markets to logistics crises — showing how "
+        "Seven curated scenarios — from calm markets to logistics crises — showing how "
         "the engine reasons in each one.",
     )
 with n2:

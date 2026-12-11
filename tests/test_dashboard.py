@@ -1,0 +1,70 @@
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from basismind.config import FREIGHT_ABNORMAL_WEIGHT_MODIFIER
+from basismind.engine import DecisionEngine, MarketInputs
+from basismind.scoring import ComponentScores, compute_score_fisico
+
+DASHBOARD = Path(__file__).resolve().parent.parent / "dashboard"
+sys.path.insert(0, str(DASHBOARD))
+
+import data  # noqa: E402
+import ui  # noqa: E402
+
+PAGES = [
+    "views/home.py",
+    "views/engine.py",
+    "views/simulator.py",
+    "views/market.py",
+    "views/analysis.py",
+    "views/docs.py",
+]
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_page_runs_without_exception(page):
+    at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=60)
+    at.run()
+    at.switch_page(page)
+    at.run()
+    assert not at.exception
+
+
+@pytest.mark.parametrize("freight_is_abnormal", [False, True])
+def test_waterfall_bars_sum_to_score(freight_is_abnormal):
+    components = ComponentScores(
+        lineup=50.0, premium=50.0, competitiveness=100.0, demand=50.0, cambio=50.0
+    )
+    score = compute_score_fisico(
+        components,
+        FREIGHT_ABNORMAL_WEIGHT_MODIFIER if freight_is_abnormal else 1.0,
+    )
+    componentes = {
+        "lineup": {"score": components.lineup},
+        "premio": {"score": components.premium},
+        "competitividade": {"score": components.competitiveness},
+        "demanda": {"score": components.demand},
+        "cambio": {"score": components.cambio},
+    }
+    fig = ui.contribution_waterfall(
+        componentes, score, freight_is_abnormal=freight_is_abnormal
+    )
+    assert sum(fig.data[0].y[:-1]) == pytest.approx(score)
+
+
+def test_joint_drop_scenario_takes_override_action():
+    inputs = MarketInputs(
+        dt=date(2024, 4, 20),
+        logistics_reason=None,
+        **data.SCENARIO_VALUES["Joint drop"],
+    )
+    report = DecisionEngine().run(inputs)
+    assert report.score_fisico > 20
+    assert report.override_dominante == "queda_conjunta"
+    assert report.recomendacao_fisica["acao"] == "reduzir"
+    assert report.recomendacao_fisica["sizing_pct"] == -20.0
+    assert ui.override_changed_action(inputs)

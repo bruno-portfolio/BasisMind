@@ -8,9 +8,9 @@ from data import SCENARIO_VALUES
 from ui import (
     COMPONENT_LABELS,
     COMPONENT_WEIGHTS,
-    OVERRIDE_LABELS,
     contribution_waterfall,
     note,
+    override_changed_action,
     override_chips,
     plot,
     recommendation_cards,
@@ -19,7 +19,7 @@ from ui import (
 
 st.title("Decision Engine")
 st.caption(
-    "Six curated scenarios. Pick one and follow the engine's reasoning: "
+    "Seven curated scenarios. Pick one and follow the engine's reasoning: "
     "signals → score → overrides → book modulation → final action."
 )
 
@@ -51,8 +51,9 @@ SCENARIOS = {
     ),
     "Joint drop": dict(
         story="Line-up collapsing AND the premium already cheap. This is not a "
-        "buying opportunity — it is real demand leaving the market. The Joint Drop "
-        "override fires and forces a reduction regardless of the blended score.",
+        "buying opportunity — it is real demand leaving the market. The blended "
+        "score alone would only hold; the Joint Drop override fires and forces a "
+        "reduction.",
         dt=date(2024, 4, 20),
         values=SCENARIO_VALUES["Joint drop"],
         book=None,
@@ -141,10 +142,10 @@ with col_right:
 
     st.markdown("##### Overrides")
     override_chips(report.overrides_ativos)
-    if report.override_dominante:
+    if override_changed_action(inputs):
         st.warning(
-            f"**{OVERRIDE_LABELS[report.override_dominante]}** dominated the score — "
-            "the recommendation above comes from the override rule, not the blend.",
+            "**An override tightened the score** — the recommendation above comes "
+            "from the override rule, not the blend alone.",
             icon=":material/priority_high:",
         )
     if report.modulacao_aplicada:

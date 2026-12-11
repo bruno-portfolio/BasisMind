@@ -12,6 +12,7 @@ from ui import (
     action_card,
     contribution_waterfall,
     note,
+    override_changed_action,
     override_chips,
     plot,
     score_gauge,
@@ -220,8 +221,8 @@ with col_results:
 
     if raw_phys != final_phys or raw_hedge != final_hedge:
         reasons = []
-        if report.override_dominante:
-            reasons.append("an override dominated the score")
+        if override_changed_action(inputs):
+            reasons.append("an override tightened the score")
         if report.modulacao_aplicada:
             reasons.append("book limits modulated the action")
         changes = []
@@ -244,7 +245,14 @@ with col_results:
         st.info(report.modulacao_razao, icon=":material/shield:")
 
     st.markdown("##### Score build-up")
-    plot(contribution_waterfall(report.componentes, report.score_fisico, height=250))
+    plot(
+        contribution_waterfall(
+            report.componentes,
+            report.score_fisico,
+            height=250,
+            freight_is_abnormal=freight_abnormal,
+        )
+    )
 
     with st.expander("Justification & JSON"):
         st.markdown(f"_{report.justificativa}_")

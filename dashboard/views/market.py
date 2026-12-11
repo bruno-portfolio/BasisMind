@@ -3,6 +3,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from basismind.auxiliaries import calculate_var_percent
+from basismind.competitiveness import get_freight_adjustment
 from basismind.config import CRITICAL_SPREAD_THRESHOLD, SAFRA_MONTHS
 from data import load_history
 from ui import AMBER, BLUE, GREEN, MUTED, ORANGE, RED, SURFACE, note, plot
@@ -33,6 +34,9 @@ def load_df() -> pd.DataFrame:
         }
     )
     frame["spread"] = frame["fob_pnq"] - frame["fob_gulf"]
+    frame["spread_adjusted"] = frame["spread"] + [
+        get_freight_adjustment(d.month) for d in frame["date"]
+    ]
     return frame
 
 
@@ -157,7 +161,7 @@ with tab_prices:
     note(
         "<b>Chicago</b> drives the hedge axis (high percentile = lock prices in). "
         "<b>USD/BRL</b> modulates the exporter's margin. The <b>FOB spread</b> "
-        "(Paranaguá − US Gulf) is the competitiveness signal: above "
+        "(Paranaguá − US Gulf, freight-adjusted) is the competitiveness signal: above "
         f"+{CRITICAL_SPREAD_THRESHOLD:.0f} USD/ton, buyers have a cheaper origin "
         "and the Competitiveness override fires."
     )
@@ -206,9 +210,9 @@ with tab_prices:
     fig = go.Figure(
         go.Scatter(
             x=df.date,
-            y=df.spread,
+            y=df.spread_adjusted,
             mode="lines",
-            name="Spread",
+            name="Adjusted spread",
             line=dict(color=ORANGE, width=1.4),
         )
     )
@@ -217,7 +221,7 @@ with tab_prices:
     )
     fig.add_hrect(
         y0=CRITICAL_SPREAD_THRESHOLD,
-        y1=max(CRITICAL_SPREAD_THRESHOLD * 2, float(df.spread.max()) + 5),
+        y1=max(CRITICAL_SPREAD_THRESHOLD * 2, float(df.spread_adjusted.max()) + 5),
         fillcolor="rgba(229, 72, 77, 0.08)",
         line_width=0,
         annotation_text="override zone",
@@ -225,7 +229,8 @@ with tab_prices:
     )
     fig.update_layout(
         height=280,
-        title="FOB spread (USD/ton) — positive = Brazil expensive",
+        title="Freight-adjusted FOB spread (USD/ton) — the override's input, "
+        "positive = Brazil expensive",
         showlegend=False,
     )
     plot(fig)
@@ -233,8 +238,9 @@ with tab_prices:
 with tab_stats:
     note(
         "Descriptive statistics and correlations computed from the series itself. "
-        "Premium and line-up move together (both are demand), while USD/BRL is "
-        "mildly inverse — exactly the structure the synthetic generator embeds."
+        "Premium and line-up move together (both are demand), and so do premium "
+        "and Chicago, while USD/BRL shows no stable link to the premium — the "
+        "synthetic generator runs FX as an independent walk."
     )
     pretty = {
         "premium": "Premium (¢/bu)",
