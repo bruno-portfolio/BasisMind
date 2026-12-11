@@ -46,6 +46,10 @@ class BookState:
     def is_overhedged(self) -> bool:
         return self.hedge_atual_pct >= (self.hedge_meta_pct + BOOK_HEDGE_TOLERANCE_PP)
 
+    @property
+    def is_underhedged(self) -> bool:
+        return self.hedge_atual_pct <= (self.hedge_meta_pct - BOOK_HEDGE_TOLERANCE_PP)
+
 
 @dataclass(frozen=True)
 class ModulatedResult:
@@ -106,6 +110,22 @@ def modulate_by_book(
             hedge_modulated = True
             reasons.append(
                 f"Hedge acima da meta + tolerancia "
+                f"({book.hedge_atual_pct}% vs meta {book.hedge_meta_pct}%)"
+            )
+
+    if hedge.recommendation in (
+        HedgeRecommendation.REDUZIR,
+        HedgeRecommendation.REDUZIR_FORTE,
+    ):
+        if book.is_underhedged:
+            new_hedge = HedgeResult(
+                recommendation=HedgeRecommendation.MANTER,
+                intensity=Intensity.NEUTRA,
+                delta_pp=0.0,
+            )
+            hedge_modulated = True
+            reasons.append(
+                f"Hedge abaixo da meta - tolerancia "
                 f"({book.hedge_atual_pct}% vs meta {book.hedge_meta_pct}%)"
             )
 

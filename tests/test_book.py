@@ -28,6 +28,12 @@ HEDGE_MANTER = HedgeResult(
     delta_pp=0.0,
 )
 
+HEDGE_REDUZIR = HedgeResult(
+    recommendation=HedgeRecommendation.REDUZIR,
+    intensity=Intensity.MODERADA,
+    delta_pp=-10.0,
+)
+
 
 def make_book(exposicao=30.0, hedge_atual=45.0):
     return BookState(
@@ -73,6 +79,18 @@ class TestModulateByBook:
     def test_hedge_dentro_da_tolerancia_nao_modula(self):
         result = modulate_by_book(AUMENTAR, HEDGE_AUMENTAR, make_book(hedge_atual=75.0))
         assert result.hedge == HEDGE_AUMENTAR
+
+    def test_hedge_abaixo_da_meta_bloqueia_reducao_de_hedge(self):
+        result = modulate_by_book(AUMENTAR, HEDGE_REDUZIR, make_book(hedge_atual=0.0))
+        assert result.hedge.recommendation == HedgeRecommendation.MANTER
+        assert result.hedge.delta_pp == 0.0
+        assert result.hedge_was_modulated
+        assert "abaixo da meta" in result.modulation_reason
+
+    def test_hedge_dentro_da_tolerancia_permite_reducao(self):
+        result = modulate_by_book(AUMENTAR, HEDGE_REDUZIR, make_book(hedge_atual=45.0))
+        assert result.hedge == HEDGE_REDUZIR
+        assert not result.hedge_was_modulated
 
 
 class TestEffectiveSizing:

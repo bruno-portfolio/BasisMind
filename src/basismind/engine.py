@@ -251,6 +251,13 @@ def run_decision_engine(
         modulated.physical.sizing_pct,
         book,
     )
+    sizing_cortado = effective_sizing != modulated.physical.sizing_pct
+    razoes = [modulated.modulation_reason] if modulated.modulation_reason else []
+    if sizing_cortado:
+        razoes.append(
+            f"Sizing limitado pelo headroom do book "
+            f"({modulated.physical.sizing_pct:.1f}% -> {effective_sizing:.1f}%)"
+        )
 
     justificativa = _build_justificativa(
         scoring, override_eval, modulated, inputs.freight_is_abnormal
@@ -299,9 +306,11 @@ def run_decision_engine(
             else None
         ),
         modulacao_aplicada=(
-            modulated.physical_was_modulated or modulated.hedge_was_modulated
+            modulated.physical_was_modulated
+            or modulated.hedge_was_modulated
+            or sizing_cortado
         ),
-        modulacao_razao=modulated.modulation_reason,
+        modulacao_razao=" | ".join(razoes) if razoes else None,
         justificativa=justificativa,
     )
 

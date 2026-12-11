@@ -154,6 +154,16 @@ class TestPhysicalRecommendation:
         assert result.recommendation == PhysicalRecommendation.REDUZIR_FORTE
         assert result.sizing_pct == -25.0
 
+    def test_limite_forte_tem_intensidade_moderada(self):
+        result = compute_physical_recommendation(65.0)
+        assert result.recommendation == PhysicalRecommendation.AUMENTAR
+        assert result.intensity == Intensity.MODERADA
+
+    def test_limite_fraco_tem_intensidade_moderada(self):
+        result = compute_physical_recommendation(35.0)
+        assert result.recommendation == PhysicalRecommendation.REDUZIR
+        assert result.intensity == Intensity.MODERADA
+
 
 class TestHedgeRecommendation:
     def test_percentil_muito_alto(self):
@@ -188,3 +198,8 @@ class TestHedgeRecommendation:
     def test_spike_com_percentil_baixo_ignora_spike(self):
         result = compute_hedge_recommendation(30.0, is_speculative_spike=True)
         assert result.recommendation == HedgeRecommendation.REDUZIR
+
+    def test_spike_com_percentil_muito_alto_mantem_aumento_forte(self):
+        result = compute_hedge_recommendation(85.0, is_speculative_spike=True)
+        assert result.recommendation == HedgeRecommendation.AUMENTAR_FORTE
+        assert result.delta_pp == 20.0

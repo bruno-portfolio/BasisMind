@@ -146,3 +146,69 @@ class TestEvaluateOverrides:
         justification = get_override_justification(evaluate(**TRIPLE_OVERRIDE))
         assert "LOGISTICA" in justification
         assert "queda_conjunta" in justification
+
+    def test_spike_com_logistica_compoe_hedge_do_spike(self):
+        evaluation = evaluate(
+            logistics_flag_active=True,
+            is_speculative_spike=True,
+            original_hedge=HedgeResult(
+                recommendation=HedgeRecommendation.REDUZIR,
+                intensity=Intensity.MODERADA,
+                delta_pp=-10.0,
+            ),
+        )
+        assert evaluation.dominant_override.type == OverrideType.LOGISTICA
+        assert (
+            evaluation.final_physical.recommendation
+            == PhysicalRecommendation.REDUZIR_FORTE
+        )
+        assert (
+            evaluation.final_hedge.recommendation == HedgeRecommendation.AUMENTAR_FORTE
+        )
+        assert evaluation.final_hedge.delta_pp == 20.0
+
+    def test_spike_com_override_fisico_de_prioridade_maior(self):
+        evaluation = evaluate(
+            var_semanal_lineup=-12.0,
+            percentil_premium=30.0,
+            is_speculative_spike=True,
+        )
+        assert evaluation.dominant_override.type == OverrideType.QUEDA_CONJUNTA
+        assert (
+            evaluation.final_physical.recommendation == PhysicalRecommendation.REDUZIR
+        )
+        assert evaluation.final_physical.sizing_pct == -20.0
+        assert evaluation.final_hedge.delta_pp == 20.0
+
+    def test_override_nao_afrouxa_score_reduzir_forte(self):
+        score_physical = PhysicalResult(
+            recommendation=PhysicalRecommendation.REDUZIR_FORTE,
+            intensity=Intensity.FORTE,
+            sizing_pct=-25.0,
+        )
+        evaluation = evaluate(spread_adjusted=16.0, original_physical=score_physical)
+        assert evaluation.has_override
+        assert evaluation.final_physical == score_physical
+
+    def test_spike_nao_cancela_venda_do_score(self):
+        score_physical = PhysicalResult(
+            recommendation=PhysicalRecommendation.REDUZIR_FORTE,
+            intensity=Intensity.FORTE,
+            sizing_pct=-25.0,
+        )
+        evaluation = evaluate(
+            is_speculative_spike=True, original_physical=score_physical
+        )
+        assert evaluation.final_physical == score_physical
+
+    def test_spike_bloqueia_compra_do_score(self):
+        evaluation = evaluate(
+            is_speculative_spike=True,
+            original_physical=PhysicalResult(
+                recommendation=PhysicalRecommendation.AUMENTAR,
+                intensity=Intensity.MODERADA,
+                sizing_pct=15.0,
+            ),
+        )
+        assert evaluation.final_physical.recommendation == PhysicalRecommendation.MANTER
+        assert evaluation.final_physical.sizing_pct == 0.0

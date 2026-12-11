@@ -19,6 +19,13 @@ OPPORTUNITY = dict(
     var_cambio_5d=-2.0,
 )
 
+WEAK = dict(
+    var_semanal_lineup=-8.0,
+    percentil_premium=30.0,
+    z_pace=-1.5,
+    var_cambio_5d=3.0,
+)
+
 
 def make_inputs(**overrides):
     defaults = dict(
@@ -133,6 +140,62 @@ class TestRunDecisionEngine:
             "demanda",
             "cambio",
         }
+
+    def test_competitividade_nao_afrouxa_score_muito_fraco(self):
+        report = run_decision_engine(make_inputs(spread_adjusted=16.0, **WEAK))
+        assert report.score_fisico == pytest.approx(16.5, abs=0.1)
+        assert report.override_dominante == "competitividade_critica"
+        assert report.recomendacao_fisica["acao"] == "reduzir_forte"
+        assert report.recomendacao_fisica["sizing_pct"] == -25.0
+
+    def test_spike_nao_cancela_venda_com_score_muito_fraco(self):
+        inputs = make_inputs(spread_adjusted=10.0, chicago_is_spike=True, **WEAK)
+        report = run_decision_engine(inputs)
+        assert report.score_fisico == pytest.approx(19.5, abs=0.1)
+        assert report.recomendacao_fisica["acao"] == "reduzir_forte"
+
+    def test_spike_bloqueia_compra_com_score_forte(self):
+        report = run_decision_engine(make_inputs(chicago_is_spike=True, **OPPORTUNITY))
+        assert report.score_fisico >= 65.0
+        assert report.recomendacao_fisica["acao"] == "manter"
+
+    def test_spike_com_logistica_mantem_hedge_do_spike(self):
+        inputs = make_inputs(
+            chicago_percentile=30.0,
+            chicago_is_spike=True,
+            logistics_flag_active=True,
+        )
+        report = run_decision_engine(inputs, make_book())
+        assert report.override_dominante == "logistica"
+        assert report.recomendacao_hedge["acao"] == "aumentar_forte"
+        assert report.recomendacao_hedge["delta_pp"] == 20.0
+
+    def test_sizing_cortado_pelo_book_reporta_modulacao(self):
+        inputs = make_inputs(**OPPORTUNITY)
+        report = run_decision_engine(inputs, make_book(exposicao=79.0))
+        assert report.recomendacao_fisica["acao"] == "aumentar_forte"
+        assert report.recomendacao_fisica["sizing_pct"] == 1.0
+        assert report.modulacao_aplicada
+        assert report.modulacao_razao == (
+            "Sizing limitado pelo headroom do book (25.0% -> 1.0%)"
+        )
+
+    def test_sizing_cortado_junta_razao_do_book(self):
+        inputs = make_inputs(**OPPORTUNITY)
+        report = run_decision_engine(
+            inputs, make_book(exposicao=79.0, hedge_atual=85.0)
+        )
+        assert report.modulacao_razao == (
+            "Hedge acima da meta + tolerancia (85.0% vs meta 60.0%)"
+            " | Sizing limitado pelo headroom do book (25.0% -> 1.0%)"
+        )
+
+    def test_book_padrao_bloqueia_reducao_de_hedge(self):
+        report = run_decision_engine(make_inputs(chicago_percentile=0.0))
+        assert report.recomendacao_hedge["acao"] == "manter"
+        assert report.recomendacao_hedge["delta_pp"] == 0.0
+        assert report.modulacao_aplicada
+        assert "abaixo da meta" in report.modulacao_razao
 
 
 class TestDecisionEngineClass:

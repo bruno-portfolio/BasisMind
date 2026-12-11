@@ -222,9 +222,9 @@ def classify_score_fisico(score: float) -> PhysicalClassification:
 
 
 def determine_intensity(score: float) -> Intensity:
-    if score > 80 or score < 20:
+    if score >= 80 or score <= 20:
         return Intensity.FORTE
-    if score > 65 or score < 35:
+    if score >= 65 or score <= 35:
         return Intensity.MODERADA
     return Intensity.NEUTRA
 
@@ -267,18 +267,18 @@ def compute_hedge_recommendation(
     chicago_percentile: float,
     is_speculative_spike: bool = False,
 ) -> HedgeResult:
-    if is_speculative_spike and chicago_percentile >= 50:
-        return HedgeResult(
-            recommendation=HedgeRecommendation.AUMENTAR,
-            intensity=Intensity.MODERADA,
-            delta_pp=10.0,
-        )
-
     if chicago_percentile >= HEDGE_PERCENTIL_MUITO_ALTO:
         return HedgeResult(
             recommendation=HedgeRecommendation.AUMENTAR_FORTE,
             intensity=Intensity.FORTE,
             delta_pp=20.0,
+        )
+
+    if is_speculative_spike and chicago_percentile >= 50:
+        return HedgeResult(
+            recommendation=HedgeRecommendation.AUMENTAR,
+            intensity=Intensity.MODERADA,
+            delta_pp=10.0,
         )
     if chicago_percentile >= HEDGE_PERCENTIL_ALTO:
         return HedgeResult(

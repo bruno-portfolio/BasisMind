@@ -211,14 +211,18 @@ def evaluate_overrides(
 
     dominant: Override | None = active[0] if active else None
 
-    final_physical = original_physical
-    final_hedge = original_hedge
+    physical_action = next(
+        (o.physical_action for o in active if o.physical_action), None
+    )
+    hedge_action = next((o.hedge_action for o in active if o.hedge_action), None)
 
-    if dominant:
-        if dominant.physical_action:
-            final_physical = dominant.physical_action
-        if dominant.hedge_action:
-            final_hedge = dominant.hedge_action
+    final_physical = original_physical
+    if physical_action and physical_action.sizing_pct <= original_physical.sizing_pct:
+        final_physical = physical_action
+
+    final_hedge = original_hedge
+    if hedge_action and hedge_action.delta_pp > original_hedge.delta_pp:
+        final_hedge = hedge_action
 
     return OverrideEvaluation(
         active_overrides=tuple(active),
@@ -243,13 +247,13 @@ def get_override_justification(evaluation: OverrideEvaluation) -> str:
         others = [o.type.value for o in evaluation.active_overrides[1:]]
         lines.append(f"Outros overrides ativos (menor prioridade): {', '.join(others)}")
 
-    if evaluation.dominant_override.affects_physical:
+    if evaluation.final_physical != evaluation.original_physical:
         lines.append(
             f"Acao fisica: {evaluation.final_physical.recommendation.value} "
             f"(era: {evaluation.original_physical.recommendation.value})"
         )
 
-    if evaluation.dominant_override.affects_hedge:
+    if evaluation.final_hedge != evaluation.original_hedge:
         lines.append(
             f"Acao hedge: {evaluation.final_hedge.recommendation.value} "
             f"(era: {evaluation.original_hedge.recommendation.value})"
