@@ -213,6 +213,27 @@ class TestRunDecisionEngine:
             assert not report.modulacao_aplicada
             assert report.modulacao_razao is None
 
+    def test_meta_do_book_chega_ao_scoring_e_ao_spike(self):
+        book = BookState(0.0, 80.0, -50.0, hedge_atual_pct=40.0, hedge_meta_pct=40.0)
+        sem_spike = run_decision_engine(make_inputs(chicago_percentile=50.0), book)
+        com_spike = run_decision_engine(
+            make_inputs(chicago_percentile=50.0, chicago_is_spike=True), book
+        )
+        assert sem_spike.recomendacao_hedge["hedge_alvo_pct"] == 40.0
+        assert sem_spike.recomendacao_hedge["acao"] == "manter"
+        assert com_spike.recomendacao_hedge["hedge_alvo_pct"] == 60.0
+        assert com_spike.recomendacao_hedge["delta_pp"] == 20.0
+
+    def test_spike_com_hedge_acima_do_alvo_mantem(self):
+        inputs = make_inputs(chicago_percentile=50.0, chicago_is_spike=True)
+        report = run_decision_engine(inputs, make_book(hedge_atual=100.0))
+        assert report.recomendacao_hedge == {
+            "acao": "manter",
+            "intensidade": "neutra",
+            "delta_pp": 0.0,
+            "hedge_alvo_pct": 80.0,
+        }
+
     def test_book_padrao_nasce_com_hedge_na_meta(self):
         report = run_decision_engine(make_inputs(chicago_percentile=50.0))
         assert DecisionEngine().book.hedge_atual_pct == 60.0

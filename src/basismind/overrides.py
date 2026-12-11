@@ -14,6 +14,7 @@ from .scoring import (
     HEDGE_BANDA_PP,
     HEDGE_INCLINACAO_MAX_PP,
     PhysicalRecommendation,
+    HedgeRecommendation,
     Intensity,
     PhysicalResult,
     HedgeResult,
@@ -228,9 +229,13 @@ def evaluate_overrides(
     final_hedge = original_hedge
     if hedge_inclinacao is not None:
         hedge_alvo = compute_hedge_alvo(hedge_meta_pct, hedge_inclinacao)
-        if hedge_alvo > original_hedge.hedge_alvo_pct:
-            final_hedge = compute_hedge_order(
-                hedge_alvo, hedge_atual_pct, banda_hedge_pp
+        final_hedge = compute_hedge_order(hedge_alvo, hedge_atual_pct, banda_hedge_pp)
+        if final_hedge.delta_pp < 0:
+            final_hedge = HedgeResult(
+                recommendation=HedgeRecommendation.MANTER,
+                intensity=Intensity.NEUTRA,
+                delta_pp=0.0,
+                hedge_alvo_pct=hedge_alvo,
             )
 
     return OverrideEvaluation(

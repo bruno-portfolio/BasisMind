@@ -215,6 +215,13 @@ class TestHedgeRecommendation:
         assert result.recommendation == HedgeRecommendation.AUMENTAR
         assert result.delta_pp == pytest.approx(6.67, abs=0.01)
 
+    def test_delta_arredondado_zero_mantem_sem_sinal(self):
+        result = compute_hedge_recommendation(
+            64.99, hedge_atual_pct=10.0, hedge_meta_pct=0.0, banda_pp=0.0
+        )
+        assert result.recommendation == HedgeRecommendation.MANTER
+        assert str(round(result.delta_pp, 1)) == "0.0"
+
     def test_alvo_limitado_a_100(self):
         result = compute_hedge_recommendation(
             100.0, hedge_atual_pct=95.0, hedge_meta_pct=95.0

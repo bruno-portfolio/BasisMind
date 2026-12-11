@@ -289,7 +289,7 @@ def compute_hedge_order(
     banda_pp: float = HEDGE_BANDA_PP,
 ) -> HedgeResult:
     delta = hedge_alvo_pct - hedge_atual_pct
-    if abs(delta) < banda_pp or delta == 0:
+    if abs(delta) < banda_pp or round(delta, 1) == 0:
         return HedgeResult(
             recommendation=HedgeRecommendation.MANTER,
             intensity=Intensity.NEUTRA,

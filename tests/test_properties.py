@@ -256,6 +256,18 @@ def test_ligar_spike_nunca_reduz_o_hedge(hedge_atual):
     assert violacoes == []
 
 
+def test_spike_nunca_emite_reducao_de_hedge():
+    violacoes = [
+        (chicago, hedge_atual, cenario, hedge)
+        for chicago, hedge_atual, cenario in product(
+            CHICAGO, range(0, 101, 5), CENARIOS_FISICOS
+        )
+        if (hedge := _hedge(chicago, True, float(hedge_atual), cenario))["delta_pp"] < 0
+        or hedge["acao"].startswith("reduzir")
+    ]
+    assert violacoes[:3] == []
+
+
 @pytest.mark.parametrize("cenario", list(CENARIOS_FISICOS))
 @pytest.mark.parametrize("spike", [False, True])
 @pytest.mark.parametrize("hedge_atual", HEDGE_BOOKS)
