@@ -1,14 +1,5 @@
-from pathlib import Path
-from dataclasses import dataclass
 from typing import Final
 
-ROOT_DIR: Final[Path] = Path(__file__).resolve().parents[2]
-DATA_DIR: Final[Path] = ROOT_DIR / "data"
-LOGS_DIR: Final[Path] = ROOT_DIR / "logs"
-DB_PATH: Final[Path] = DATA_DIR / "motor_decisao.db"
-
-ANOMALY_STD_THRESHOLD: Final[float] = 4.0
-MAX_MISSING_RATE: Final[float] = 0.05
 MIN_OI_FRONT_MONTH: Final[int] = 10_000
 ROLL_DAYS_BEFORE_EXPIRY: Final[int] = 45
 
@@ -84,25 +75,3 @@ TRIGGER_CHICAGO_CHANGE_PCT: Final[float] = 5.0
 DEFAULT_LIMITE_LONG_PCT: Final[float] = 80.0
 DEFAULT_LIMITE_SHORT_PCT: Final[float] = -50.0
 DEFAULT_HEDGE_META_PCT: Final[float] = 60.0
-
-
-@dataclass(frozen=True)
-class ColumnSpec:
-    name: str
-    dtype: str
-    min_val: float | None = None
-    max_val: float | None = None
-    nullable: bool = True
-
-
-MARKET_DATA_COLUMNS: Final[tuple[ColumnSpec, ...]] = (
-    ColumnSpec("date", "DATE", nullable=False),
-    ColumnSpec("premium_paranagua", "DECIMAL", min_val=-200, max_val=500),
-    ColumnSpec("chicago_front", "DECIMAL", min_val=500, max_val=2500),
-    ColumnSpec("usd_brl", "DECIMAL", min_val=3.0, max_val=10.0),
-    ColumnSpec("fob_us_gulf", "DECIMAL", min_val=200, max_val=800),
-    ColumnSpec("lineup_bruto", "INTEGER", min_val=0, max_val=500),
-    ColumnSpec("lineup_liquido", "INTEGER", min_val=0, max_val=500),
-    ColumnSpec("cancelamentos_7d", "INTEGER", min_val=0, max_val=100),
-    ColumnSpec("exports_weekly_tons", "DECIMAL", min_val=0, max_val=10_000_000),
-)

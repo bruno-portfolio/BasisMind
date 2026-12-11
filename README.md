@@ -232,7 +232,6 @@ The Decision Engine does **NOT**:
 - **Python 3.11+**
 - **Streamlit** - Interactive dashboard
 - **Plotly** - Interactive charts
-- **SQLite** - Local storage
 - **Pandas** - Data manipulation
 
 ## License
