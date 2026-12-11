@@ -1,28 +1,6 @@
-from calendar import month_abbr
-
 import streamlit as st
 
-from basismind.competitiveness import FREIGHT_DIFFERENTIAL_MONTHLY
 from ui import note
-
-FREIGHT_TABLE = (
-    "| "
-    + " | ".join(month_abbr[m] for m in range(1, 13))
-    + " |\n"
-    + "|"
-    + "----:|" * 12
-    + "\n"
-    + "| "
-    + " | ".join(
-        (
-            f"{FREIGHT_DIFFERENTIAL_MONTHLY[m]:+.0f}"
-            if FREIGHT_DIFFERENTIAL_MONTHLY[m]
-            else "0"
-        )
-        for m in range(1, 13)
-    )
-    + " |"
-)
 
 st.title("Methodology")
 st.caption(
@@ -44,7 +22,7 @@ with tab_glossary:
 |------|---------|
 | **Basis / Premium** | What buyers pay **over the Chicago futures price** for physical beans at a given port. Chicago sets the global reference; the premium prices local supply, demand and logistics. BasisMind's name comes from here. |
 | **FOB** | *Free On Board* — the price of grain loaded on the vessel at the origin port, freight not included. Comparing FOB Paranaguá vs FOB US Gulf compares origins like-for-like. |
-| **FOB spread** | FOB Paranaguá − FOB US Gulf, adjusted for the seasonal freight differential. Positive spread = Brazil is the expensive origin and buyers can switch. |
+| **FOB spread** | FOB Paranaguá − FOB US Gulf, optionally adjusted by a monthly freight differential the user supplies. Positive spread = Brazil is the expensive origin and buyers can switch. |
 | **Line-up** | The queue of vessels scheduled to load at port in the next 2–6 weeks. It is demand you can physically count — and it moves before prices do. |
 | **Net line-up** | Gross line-up minus cancellations and long postponements. A growing gross with surging cancellations is weakness, not strength. |
 | **Crop regime** | Brazil ships most soybeans Mar–Jul (*safra*). Premiums behave so differently across regimes that comparing a March premium with an October one is meaningless — hence percentile-by-regime. |
@@ -63,7 +41,7 @@ with tab_components:
         "bounds, then blended with fixed weights. All bounds live in "
         "<code>config.py</code> — one constant per knob, no magic numbers in code."
     )
-    st.markdown(f"""
+    st.markdown("""
 ### Line-up — 30%
 
 Weekly % variation of the net line-up. `linear_map(var, -15%, +15%) → 0–100`.
@@ -82,13 +60,14 @@ Adjusted FOB spread = (FOB Paranaguá − FOB US Gulf) + monthly freight
 differential. `linear_map(spread, +20, -20) → 0–100` — **inverse**: cheap
 Brazil scores high.
 
+The freight differential is a user parameter: a month → USD/ton table passed
+to `compute_competitiveness(..., freight_differential=...)` by whoever has
+freight data for their routes. There is no built-in table; without one the
+spread is not adjusted, which is what this app does with its synthetic data.
+
 When the observed freight deviates more than 2σ from its own history, the
 spread is treated as distorted and this component's weight is halved
 (renormalized across the blend) until freight normalizes.
-
-Freight differential by month (USD/ton):
-
-{FREIGHT_TABLE}
 
 ### Demand — 15%
 

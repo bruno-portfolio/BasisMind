@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 from datetime import date
 from dataclasses import dataclass
 from enum import Enum
@@ -36,21 +37,6 @@ class CompetitivenessResult:
     freight_is_abnormal: bool
 
 
-FREIGHT_DIFFERENTIAL_MONTHLY: dict[int, float] = {
-    1: -8.0,
-    2: -10.0,
-    3: -12.0,
-    4: -10.0,
-    5: -6.0,
-    6: -2.0,
-    7: 2.0,
-    8: 5.0,
-    9: 8.0,
-    10: 10.0,
-    11: 6.0,
-    12: 0.0,
-}
-
 COMPETITIVENESS_THRESHOLDS: dict[CompetitivenessClass, tuple[float, float]] = {
     CompetitivenessClass.BRASIL_MUITO_BARATO: (
         float("-inf"),
@@ -69,8 +55,17 @@ COMPETITIVENESS_THRESHOLDS: dict[CompetitivenessClass, tuple[float, float]] = {
 }
 
 
-def get_freight_adjustment(month: int) -> float:
-    return FREIGHT_DIFFERENTIAL_MONTHLY.get(month, 0.0)
+def get_freight_adjustment(
+    month: int, freight_differential: Mapping[int, float] | None = None
+) -> float:
+    """Monthly freight differential (USD/ton) added to the FOB spread.
+
+    There is no built-in table: without one the spread is not adjusted. Callers
+    with real freight data pass their own month -> USD/ton mapping.
+    """
+    if freight_differential is None:
+        return 0.0
+    return freight_differential.get(month, 0.0)
 
 
 def calculate_spread_fob(fob_paranagua: float, fob_us_gulf: float) -> float:
@@ -107,9 +102,10 @@ def compute_competitiveness(
     fob_us_gulf: float,
     current_freight: float | None = None,
     historical_freight: list[float] | None = None,
+    freight_differential: Mapping[int, float] | None = None,
 ) -> CompetitivenessResult:
     spread_fob = calculate_spread_fob(fob_paranagua, fob_us_gulf)
-    freight_adjustment = get_freight_adjustment(dt.month)
+    freight_adjustment = get_freight_adjustment(dt.month, freight_differential)
     spread_adjusted = calculate_spread_adjusted(spread_fob, freight_adjustment)
     classification = classify_competitiveness(spread_adjusted)
 

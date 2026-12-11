@@ -161,7 +161,8 @@ with tab_prices:
     note(
         "<b>Chicago</b> drives the hedge axis (high percentile = lock prices in). "
         "<b>USD/BRL</b> modulates the exporter's margin. The <b>FOB spread</b> "
-        "(Paranaguá − US Gulf, freight-adjusted) is the competitiveness signal: above "
+        "(Paranaguá − US Gulf, plus a freight differential the user supplies; none "
+        "on this synthetic data) is the competitiveness signal: above "
         f"+{CRITICAL_SPREAD_THRESHOLD:.0f} USD/ton, buyers have a cheaper origin "
         "and the Competitiveness override fires."
     )
