@@ -11,7 +11,7 @@ from ui import AMBER, BLUE, GREEN, MUTED, ORANGE, RED, SURFACE, note, plot
 st.title("Market Data")
 st.caption(
     "Six years of synthetic daily data with smooth, illustrative seasonality, "
-    "correlations and volatility events — the same series that feeds the live "
+    "correlations and volatility events — the same series that feeds the sample "
     "decision on the Overview page."
 )
 

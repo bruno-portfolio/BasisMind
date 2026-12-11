@@ -109,8 +109,8 @@ with col_inputs:
         5.0,
         step=0.1,
         key="var_cambio_5d",
-        help="Positive = weaker real. The engine treats a strengthening real as "
-        "margin-supportive for new sales.",
+        help="Positive = weaker real. The engine scores a strengthening real as "
+        "supportive for the physical: farmers slow their selling and premiums hold.",
     )
     chicago_pct = st.slider(
         "Chicago percentile (180d)",

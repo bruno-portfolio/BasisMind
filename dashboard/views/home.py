@@ -22,7 +22,7 @@ hero(
         "5 market signals",
         "5 override rules",
         "behavior tests in CI",
-        "Python 3.11",
+        "Python 3.11–3.14",
         "MIT",
     ],
 )
@@ -31,11 +31,11 @@ history = load_history()
 inputs = derive_market_inputs(history)
 report = DecisionEngine().run(inputs)
 
-st.markdown("## Today's decision, live")
+st.markdown(f"## Sample decision — synthetic data, as of {report.data_referencia}")
 st.caption(
-    f"Computed end-to-end right now: 6 years of synthetic market data → signal "
-    f"normalization (percentiles, z-scores, freight-adjusted spreads) → scoring → "
-    f"overrides → recommendation. Reference date: {report.data_referencia}."
+    "Computed end-to-end on every load: 6 years of synthetic market data → signal "
+    "normalization (percentiles, z-scores, freight-adjusted spreads) → scoring → "
+    "overrides → recommendation. The date is the last day of the synthetic history."
 )
 
 col_gauge, col_actions, col_wf = st.columns([1, 1, 1.3])
@@ -67,8 +67,9 @@ with c2:
     card(
         "step 2 — score",
         "Weigh the evidence",
-        "Signals are combined with calibrated weights (line-up 30%, premium 25%, "
-        "competitiveness 20%, demand 15%, FX 10%) into a single physical score.",
+        "Signals are combined with hand-set, illustrative weights (line-up 30%, "
+        "premium 25%, competitiveness 20%, demand 15%, FX 10%) into a single "
+        "physical score.",
     )
 with c3:
     card(
@@ -95,7 +96,7 @@ with left:
     st.markdown("""
 | Axis | Question | Answer space |
 |------|----------|--------------|
-| **Physical** | Accelerate sales, hold, or reduce exposure? | strong increase → strong reduce, with sizing |
+| **Physical** | Buy (originate) more, hold, or sell down the physical position? | strong increase → strong reduce, with sizing |
 | **Hedge** | Increase the Chicago hedge, hold, or reduce? | desired hedge within ±20pp of the target; an order only outside a 10pp band |
 
 Every output ships with a traceable justification — which signals drove it, which

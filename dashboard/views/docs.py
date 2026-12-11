@@ -30,16 +30,18 @@ with tab_glossary:
 | **Z-score (pace)** | Weekly exports vs the 5-year average for that same calendar week, in standard deviations. +1.5σ = demand running very hot. |
 | **Hedge** | A short position in Chicago futures protecting physical inventory from board-price moves. The engine sets a desired hedge ratio (the book's target tilted by Chicago) and orders only the gap from the current hedge. |
 | **Book** | Your current position: physical exposure vs long/short limits, current hedge vs target. The book never changes what the market says — it caps what you can do about it. |
-| **Sizing** | The suggested change in physical position, as % of capacity. Bounded ±25%, then capped by available book headroom. |
+| **Physical exposure** | The desk's net physical position, as % of its capacity (the base is yours to choose; the engine does not fix it). Positive = net long, negative = net short. The Chicago hedge is counted separately and is not part of it. |
+| **INCREASE / REDUCE** | Physical axis: INCREASE = buy/originate physical, moving toward the long limit; REDUCE = sell physical, moving toward the short limit. Hedge axis: INCREASE = sell more Chicago futures, REDUCE = buy them back. |
+| **Sizing** | The suggested change in physical position, as % of capacity: positive buys, negative sells. Up to ±25% from the score (the Logistics override goes to −30%), then capped by available book headroom. |
 | **Override** | A rule that replaces the score's recommendation when a pattern that rarely forgives shows up. Five exist; the most conservative one wins. |
-| **Modulation** | The book stepping in: at the long limit, INCREASE becomes HOLD; sizing trimmed to the book headroom is flagged too. Always reported explicitly. The hedge never needs it: its desired ratio already stays within the target ±20pp. |
+| **Modulation** | The book stepping in: at the long limit, INCREASE becomes HOLD; at the short limit, REDUCE becomes HOLD; sizing trimmed to the book headroom is flagged too. Always reported explicitly. The hedge never needs it: its desired ratio already stays within the target ±20pp. |
 | **No-trade band** | The hedge moves only when the desired ratio is at least 10pp away from the current one; inside the band the day's call is HOLD. Configurable per book (`banda_hedge_pp`); the 10pp default is hand-set, illustrative. |
 """)
 
 with tab_components:
     note(
-        "Each component is normalized to 0–100 with a linear map between calibrated "
-        "bounds, then blended with fixed weights. All bounds live in "
+        "Each component is normalized to 0–100 with a linear map between hand-set, "
+        "illustrative bounds, then blended with fixed weights. All bounds live in "
         "<code>config.py</code> — one constant per knob, no magic numbers in code."
     )
     st.markdown("""
@@ -143,14 +145,15 @@ with tab_architecture:
     note(
         "A pure-Python decision core with zero I/O in the decision path — every "
         "function from signal to recommendation is deterministic and unit-tested "
-        "(behavior tests run in CI). Data ingestion, validation and persistence live in "
-        "separate modules."
+        "(behavior tests run in CI). There is no ingestion or persistence layer: this "
+        "app runs on the synthetic generator."
     )
     st.markdown("""
 ### Package layout
 
 ```
 src/basismind/
+├── __init__.py         public API: DecisionEngine, MarketInputs, BookState
 ├── config.py           every threshold and weight, one place
 ├── scoring.py          signal normalization + weighted blend
 ├── overrides.py        the five rules + priority resolution
@@ -160,10 +163,6 @@ src/basismind/
 ├── lineup.py           net line-up, cancellation rate, trends
 ├── competitiveness.py  FOB spread + freight adjustment
 ├── auxiliaries.py      FX, demand pace, logistics flag, Chicago
-├── database.py         SQLite persistence + quality log
-├── validators.py       range/consistency/anomaly gates
-├── pipeline.py         pluggable ingestion (CSV, manual, ...)
-├── alerts.py           console / file / e-mail alerting
 └── mock_generator.py   6y synthetic market data (this app's source)
 ```
 

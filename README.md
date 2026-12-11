@@ -7,6 +7,10 @@
 
 > **Basis** (commodity trading term) + **Mind** (intelligence) — A decision support system for physical grain trading operations, transforming scattered market signals into consistent and auditable recommendations.
 
+> **What is real / what is not**
+> - **Real:** the decision engine (scoring, overrides, book modulation), its test suite (behaviour, scenario and grid-based property tests) and CI on Python 3.11–3.14.
+> - **Not real:** the market data, which comes from a seeded synthetic generator, and the thresholds and weights, which are hand-set and illustrative, not calibrated on market data.
+
 ## Overview
 
 The **Decision Engine** standardizes market reading and reduces subjective bias in commodity trading decisions. It formalizes into explicit rules the logic that experienced professionals apply intuitively.
@@ -15,8 +19,10 @@ The **Decision Engine** standardizes market reading and reduces subjective bias 
 
 | Axis | Question |
 |------|----------|
-| **Physical** | Accelerate sales, hold position, or reduce exposure? |
+| **Physical** | Buy (originate) more, hold, or sell down the physical position? |
 | **Hedge** | Increase Chicago hedge, hold, or reduce? |
+
+Physical exposure is the desk's net physical position as a % of its capacity (the base is yours to choose; the engine does not fix it): positive = net long, negative = net short. **INCREASE** = buy/originate physical, toward the long limit; **REDUCE** = sell physical, toward the short limit. The Chicago hedge is counted separately and is not part of that position; raising the hedge means selling more Chicago futures.
 
 Every recommendation includes a **traceable justification** showing which signals drove the decision.
 
@@ -121,7 +127,7 @@ Overrides **dominate** the score when triggered:
 | Priority | Override | Condition | Action |
 |----------|----------|-----------|--------|
 | 1 | **Logistics** | Port congestion, strikes | Sell urgently |
-| 2 | **Joint Drop** | Lineup ↓ AND Premium ↓ | Reduce exposure |
+| 2 | **Joint Drop** | Lineup ↓ AND Premium ↓ | Sell down |
 | 3 | **Premium Trap** | Premium ↑ AND Lineup ↓ | Capture via sale |
 | 4 | **Competitiveness** | Spread > +15 USD/ton | Sell |
 | 5 | **Chicago Spike** | >5% rise without fundamentals | Hedge, don't buy |
@@ -131,19 +137,23 @@ Overrides **dominate** the score when triggered:
 ```
 BasisMind/
 ├── src/basismind/            # Core engine (installable package)
+│   ├── __init__.py           # Public API: DecisionEngine, MarketInputs, BookState
 │   ├── config.py             # Constants and thresholds
 │   ├── scoring.py            # Scoring engine
 │   ├── overrides.py          # Override rules
 │   ├── book.py               # Book modulation
 │   ├── engine.py             # Main integrated engine
-│   ├── mock_generator.py     # Synthetic data generator
-│   └── ...
+│   ├── premium.py            # Crop regime + premium percentile
+│   ├── lineup.py             # Net line-up, cancellations, weekly variation
+│   ├── competitiveness.py    # FOB spread + freight adjustment
+│   ├── auxiliaries.py        # FX, demand pace, logistics flag, Chicago
+│   └── mock_generator.py     # Synthetic data generator
 ├── dashboard/                # Streamlit dashboard
 │   ├── app.py                # Entrypoint (navigation + theme)
 │   ├── ui.py                 # Design system: palette, charts, cards
 │   ├── data.py               # Mock data → real signal metrics → MarketInputs
-│   └── views/                # home · engine · simulator · market · analysis · docs
-├── tests/                    # Behavior tests for the decision logic
+│   └── views/                # One file per page
+├── tests/                    # Behaviour, scenario and grid-based property tests
 ├── examples/
 │   └── demo.py               # CLI demonstration
 └── notebooks/

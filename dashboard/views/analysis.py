@@ -69,7 +69,7 @@ def curve_fig(xs, ys, x_title, color):
 
 with tab_curves:
     note(
-        "Every signal is linearly mapped between two calibrated bounds and clamped "
+        "Every signal is linearly mapped between two hand-set bounds and clamped "
         "to 0–100, so no single day can blow up the blend. Green band = scores that "
         "push toward <i>increase</i>, red band = toward <i>reduce</i>."
     )
