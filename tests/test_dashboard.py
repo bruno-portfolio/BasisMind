@@ -68,3 +68,21 @@ def test_joint_drop_scenario_takes_override_action():
     assert report.recomendacao_fisica["acao"] == "reduzir"
     assert report.recomendacao_fisica["sizing_pct"] == -20.0
     assert ui.override_changed_action(inputs)
+
+
+@pytest.mark.parametrize(
+    "hedge_atual,expected",
+    [
+        (60.0, "gap +20.0pp clears the ±10pp band"),
+        (75.0, "gap +5.0pp is inside the ±10pp band"),
+    ],
+)
+def test_simulator_band_follows_current_hedge(hedge_atual, expected):
+    at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=60)
+    at.run()
+    at.session_state["chicago_percentile"] = 85.0
+    at.session_state["hedge_atual_pct"] = hedge_atual
+    at.switch_page("views/simulator.py")
+    at.run()
+    assert not at.exception
+    assert expected in at.caption[-1].value

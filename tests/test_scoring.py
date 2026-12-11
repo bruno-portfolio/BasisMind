@@ -7,6 +7,7 @@ from basismind.scoring import (
     PhysicalClassification,
     PhysicalRecommendation,
     classify_score_fisico,
+    compute_hedge_inclinacao,
     compute_hedge_recommendation,
     compute_physical_recommendation,
     compute_score_fisico,
@@ -166,40 +167,74 @@ class TestPhysicalRecommendation:
 
 
 class TestHedgeRecommendation:
-    def test_percentil_muito_alto(self):
-        result = compute_hedge_recommendation(85.0)
+    @pytest.mark.parametrize(
+        "percentil,inclinacao",
+        [(0, -20), (20, -20), (35, -10), (50, 0), (65, 10), (80, 20), (100, 20)],
+    )
+    def test_inclinacao_passa_pelos_pontos_da_escada(self, percentil, inclinacao):
+        assert compute_hedge_inclinacao(percentil) == pytest.approx(inclinacao)
+
+    def test_percentil_muito_alto_com_book_na_meta(self):
+        result = compute_hedge_recommendation(85.0, hedge_atual_pct=60.0)
         assert result.recommendation == HedgeRecommendation.AUMENTAR_FORTE
+        assert result.intensity == Intensity.FORTE
+        assert result.hedge_alvo_pct == 80.0
         assert result.delta_pp == 20.0
 
-    def test_percentil_alto(self):
-        result = compute_hedge_recommendation(70.0)
-        assert result.recommendation == HedgeRecommendation.AUMENTAR
-
-    def test_percentil_neutro(self):
-        result = compute_hedge_recommendation(50.0)
-        assert result.recommendation == HedgeRecommendation.MANTER
-        assert result.delta_pp == 0.0
-
-    def test_percentil_baixo(self):
-        result = compute_hedge_recommendation(30.0)
-        assert result.recommendation == HedgeRecommendation.REDUZIR
-
-    def test_percentil_muito_baixo(self):
-        result = compute_hedge_recommendation(15.0)
-        assert result.recommendation == HedgeRecommendation.REDUZIR_FORTE
-        assert result.delta_pp == -20.0
-
-    def test_spike_especulativo_com_percentil_alto(self):
-        result = compute_hedge_recommendation(60.0, is_speculative_spike=True)
+    def test_percentil_alto_com_book_na_meta(self):
+        result = compute_hedge_recommendation(70.0, hedge_atual_pct=60.0)
         assert result.recommendation == HedgeRecommendation.AUMENTAR
         assert result.intensity == Intensity.MODERADA
+        assert result.delta_pp == pytest.approx(13.33, abs=0.01)
+
+    def test_percentil_baixo_com_book_na_meta(self):
+        result = compute_hedge_recommendation(30.0, hedge_atual_pct=60.0)
+        assert result.recommendation == HedgeRecommendation.REDUZIR
+        assert result.delta_pp == pytest.approx(-13.33, abs=0.01)
+
+    def test_percentil_muito_baixo_com_book_na_meta(self):
+        result = compute_hedge_recommendation(15.0, hedge_atual_pct=60.0)
+        assert result.recommendation == HedgeRecommendation.REDUZIR_FORTE
+        assert result.hedge_alvo_pct == 40.0
+        assert result.delta_pp == -20.0
+
+    def test_dentro_da_banda_mantem_e_informa_o_alvo(self):
+        result = compute_hedge_recommendation(60.0, hedge_atual_pct=60.0)
+        assert result.recommendation == HedgeRecommendation.MANTER
+        assert result.intensity == Intensity.NEUTRA
+        assert result.delta_pp == 0.0
+        assert result.hedge_alvo_pct == pytest.approx(66.67, abs=0.01)
+
+    def test_ordem_parte_do_hedge_atual(self):
+        result = compute_hedge_recommendation(85.0, hedge_atual_pct=75.0)
+        assert result.recommendation == HedgeRecommendation.MANTER
+        assert result.hedge_alvo_pct == 80.0
+
+    def test_banda_configuravel(self):
+        result = compute_hedge_recommendation(60.0, hedge_atual_pct=60.0, banda_pp=0.0)
+        assert result.recommendation == HedgeRecommendation.AUMENTAR
+        assert result.delta_pp == pytest.approx(6.67, abs=0.01)
+
+    def test_alvo_limitado_a_100(self):
+        result = compute_hedge_recommendation(
+            100.0, hedge_atual_pct=95.0, hedge_meta_pct=95.0
+        )
+        assert result.hedge_alvo_pct == 100.0
+        assert result.recommendation == HedgeRecommendation.MANTER
+
+    def test_spike_especulativo_leva_inclinacao_a_10(self):
+        result = compute_hedge_recommendation(
+            55.0, is_speculative_spike=True, hedge_atual_pct=60.0
+        )
+        assert result.recommendation == HedgeRecommendation.AUMENTAR
+        assert result.hedge_alvo_pct == 70.0
         assert result.delta_pp == 10.0
 
     def test_spike_com_percentil_baixo_ignora_spike(self):
-        result = compute_hedge_recommendation(30.0, is_speculative_spike=True)
+        result = compute_hedge_recommendation(
+            30.0, is_speculative_spike=True, hedge_atual_pct=60.0
+        )
         assert result.recommendation == HedgeRecommendation.REDUZIR
 
-    def test_spike_com_percentil_muito_alto_mantem_aumento_forte(self):
-        result = compute_hedge_recommendation(85.0, is_speculative_spike=True)
-        assert result.recommendation == HedgeRecommendation.AUMENTAR_FORTE
-        assert result.delta_pp == 20.0
+    def test_spike_com_percentil_muito_alto_mantem_inclinacao_maxima(self):
+        assert compute_hedge_inclinacao(85.0, is_speculative_spike=True) == 20.0

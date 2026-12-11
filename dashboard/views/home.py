@@ -82,8 +82,8 @@ with c4:
         "step 4 — book",
         "Stay inside limits",
         "The recommendation is modulated by your current book: exposure limits cap "
-        "the sizing, an over-hedged book blocks hedge increases and an "
-        "under-hedged one blocks hedge cuts.",
+        "the sizing, and the hedge only moves when the desired ratio is a full "
+        "no-trade band away from where it stands.",
     )
 
 st.markdown("")
@@ -96,7 +96,7 @@ with left:
 | Axis | Question | Answer space |
 |------|----------|--------------|
 | **Physical** | Accelerate sales, hold, or reduce exposure? | strong increase → strong reduce, with sizing |
-| **Hedge** | Increase the Chicago hedge, hold, or reduce? | ±20pp vs the hedge target |
+| **Hedge** | Increase the Chicago hedge, hold, or reduce? | desired hedge within ±20pp of the target; an order only outside a 10pp band |
 
 Every output ships with a traceable justification — which signals drove it, which
 override dominated, and whether book limits modulated the final action.

@@ -3,13 +3,19 @@ from datetime import date
 import streamlit as st
 
 from basismind.book import BookState
-from basismind.config import FREIGHT_ABNORMAL_WEIGHT_MODIFIER
+from basismind.config import (
+    DEFAULT_HEDGE_META_PCT,
+    DEFAULT_LIMITE_LONG_PCT,
+    DEFAULT_LIMITE_SHORT_PCT,
+    FREIGHT_ABNORMAL_WEIGHT_MODIFIER,
+)
 from basismind.engine import DecisionEngine, MarketInputs
-from basismind.scoring import compute_scoring
+from basismind.scoring import HEDGE_BANDA_PP, compute_scoring
 from data import SCENARIO_VALUES
 from ui import (
     ACTION_LABELS,
     action_card,
+    hedge_order_text,
     contribution_waterfall,
     note,
     override_changed_action,
@@ -147,24 +153,48 @@ with col_inputs:
     if logistics_active:
         logistics_reason = st.text_input("Logistics reason", value="Port congestion")
 
-    with st.expander("Book state (optional)"):
+    st.markdown("##### Hedge book")
+    h1, h2, h3 = st.columns(3)
+    st.session_state.setdefault("hedge_atual_pct", DEFAULT_HEDGE_META_PCT)
+    hedge_atual = h1.slider(
+        "Current hedge (%)",
+        0.0,
+        100.0,
+        step=1.0,
+        key="hedge_atual_pct",
+        help="Where the hedge stands today. Orders start from here.",
+    )
+    hedge_meta = h2.slider(
+        "Hedge target (%)",
+        0.0,
+        100.0,
+        DEFAULT_HEDGE_META_PCT,
+        5.0,
+        help="The book's neutral hedge ratio. Chicago tilts it by up to ±20pp.",
+    )
+    banda = h3.slider(
+        "No-trade band (pp)",
+        0.0,
+        30.0,
+        HEDGE_BANDA_PP,
+        1.0,
+        help="An order goes out only when the desired hedge is at least this far "
+        "from the current one. Hand-set, illustrative.",
+    )
+
+    with st.expander("Exposure limits (optional)"):
         use_book = st.toggle("Apply book limits")
         exposicao = st.slider("Current exposure (%)", -50.0, 100.0, 30.0, 5.0)
         limite_long = st.slider("Long limit (%)", 50.0, 100.0, 80.0, 5.0)
         limite_short = st.slider("Short limit (%)", -100.0, 0.0, -50.0, 5.0)
-        hedge_atual = st.slider("Current hedge (%)", 0.0, 100.0, 50.0, 5.0)
-        hedge_meta = st.slider("Hedge target (%)", 0.0, 100.0, 60.0, 5.0)
 
-    book = (
-        BookState(
-            exposicao_fisica_pct=exposicao,
-            limite_long_pct=limite_long,
-            limite_short_pct=limite_short,
-            hedge_atual_pct=hedge_atual,
-            hedge_meta_pct=hedge_meta,
-        )
-        if use_book
-        else None
+    book = BookState(
+        exposicao_fisica_pct=exposicao if use_book else 0.0,
+        limite_long_pct=limite_long if use_book else DEFAULT_LIMITE_LONG_PCT,
+        limite_short_pct=limite_short if use_book else DEFAULT_LIMITE_SHORT_PCT,
+        hedge_atual_pct=hedge_atual,
+        hedge_meta_pct=hedge_meta,
+        banda_hedge_pp=banda,
     )
 
 inputs = MarketInputs(
@@ -195,6 +225,9 @@ raw = compute_scoring(
     competitiveness_weight_modifier=(
         FREIGHT_ABNORMAL_WEIGHT_MODIFIER if inputs.freight_is_abnormal else 1.0
     ),
+    hedge_atual_pct=book.hedge_atual_pct,
+    hedge_meta_pct=book.hedge_meta_pct,
+    banda_hedge_pp=book.banda_hedge_pp,
 )
 
 with col_results:
@@ -211,8 +244,19 @@ with col_results:
         action_card(
             "Chicago hedge",
             report.recomendacao_hedge["acao"],
-            f"delta {report.recomendacao_hedge['delta_pp']:+.0f}pp",
+            hedge_order_text(report.recomendacao_hedge),
         )
+
+    gap = report.recomendacao_hedge["hedge_alvo_pct"] - book.hedge_atual_pct
+    st.caption(
+        f"Hedge: current {book.hedge_atual_pct:.0f}% · desired "
+        f"{report.recomendacao_hedge['hedge_alvo_pct']:.0f}% · gap {gap:+.1f}pp "
+        + (
+            f"is inside the ±{book.banda_hedge_pp:.0f}pp band, so no order."
+            if abs(gap) < book.banda_hedge_pp or gap == 0
+            else f"clears the ±{book.banda_hedge_pp:.0f}pp band, so the order closes it."
+        )
+    )
 
     raw_phys = raw.physical.recommendation.value
     raw_hedge = raw.hedge.recommendation.value
@@ -221,7 +265,7 @@ with col_results:
 
     if raw_phys != final_phys or raw_hedge != final_hedge:
         reasons = []
-        if override_changed_action(inputs):
+        if override_changed_action(inputs, book):
             reasons.append("an override tightened the score")
         if report.modulacao_aplicada:
             reasons.append("book limits modulated the action")

@@ -31,6 +31,7 @@ from basismind.config import (
     PREMIUM_THRESHOLD_NEUTRO,
 )
 from basismind.engine import MarketInputs, run_decision_engine
+from basismind.scoring import HEDGE_BANDA_PP
 
 LINEUP = (
     LINEUP_TREND_FORTE_QUEDA,
@@ -227,27 +228,30 @@ CENARIOS_FISICOS = {
 }
 
 
-def _delta_hedge(chicago, spike, hedge_atual, cenario):
+@cache
+def _hedge(chicago, spike, hedge_atual, cenario, banda=HEDGE_BANDA_PP):
     book = BookState(
         exposicao_fisica_pct=0.0,
         limite_long_pct=DEFAULT_LIMITE_LONG_PCT,
         limite_short_pct=DEFAULT_LIMITE_SHORT_PCT,
         hedge_atual_pct=hedge_atual,
         hedge_meta_pct=DEFAULT_HEDGE_META_PCT,
+        banda_hedge_pp=banda,
     )
     report = run_decision_engine(
         _inputs(chicago=chicago, spike=spike, **CENARIOS_FISICOS[cenario]), book
     )
-    return report.recomendacao_hedge["delta_pp"]
+    return report.recomendacao_hedge
 
 
 @pytest.mark.parametrize("hedge_atual", HEDGE_BOOKS)
 def test_ligar_spike_nunca_reduz_o_hedge(hedge_atual):
     violacoes = [
-        (chicago, cenario)
+        (chicago, cenario, campo)
         for chicago, cenario in product(CHICAGO, CENARIOS_FISICOS)
-        if _delta_hedge(chicago, True, hedge_atual, cenario)
-        < _delta_hedge(chicago, False, hedge_atual, cenario)
+        for campo in ("hedge_alvo_pct", "delta_pp")
+        if _hedge(chicago, True, hedge_atual, cenario)[campo]
+        < _hedge(chicago, False, hedge_atual, cenario)[campo]
     ]
     assert violacoes == []
 
@@ -255,9 +259,61 @@ def test_ligar_spike_nunca_reduz_o_hedge(hedge_atual):
 @pytest.mark.parametrize("cenario", list(CENARIOS_FISICOS))
 @pytest.mark.parametrize("spike", [False, True])
 @pytest.mark.parametrize("hedge_atual", HEDGE_BOOKS)
-def test_hedge_nao_decresce_com_o_percentil_de_chicago(spike, hedge_atual, cenario):
-    deltas = [_delta_hedge(chicago, spike, hedge_atual, cenario) for chicago in CHICAGO]
-    assert deltas == sorted(deltas)
+def test_hedge_desejado_nao_decresce_com_o_percentil_de_chicago(
+    spike, hedge_atual, cenario
+):
+    alvos = [
+        _hedge(chicago, spike, hedge_atual, cenario)["hedge_alvo_pct"]
+        for chicago in CHICAGO
+    ]
+    assert alvos == sorted(alvos)
+
+
+HEDGE_GRADE = list(
+    product(
+        CHICAGO,
+        (False, True),
+        (0.0, 45.0, 50.0, 55.0, 60.0, 69.0, 70.0, 75.0, 85.0, 100.0),
+        CENARIOS_FISICOS,
+        (0.0, HEDGE_BANDA_PP, 2 * HEDGE_BANDA_PP),
+    )
+)
+
+
+def test_dentro_da_banda_nao_sai_ordem():
+    violacoes = [
+        (args, hedge)
+        for args in HEDGE_GRADE
+        if abs((hedge := _hedge(*args))["hedge_alvo_pct"] - args[2]) < args[4]
+        and (hedge["delta_pp"] != 0.0 or hedge["acao"] != "manter")
+    ]
+    assert violacoes[:3] == []
+
+
+def test_ordem_emitida_leva_ao_hedge_desejado():
+    violacoes = [
+        (args, hedge)
+        for args in HEDGE_GRADE
+        if (hedge := _hedge(*args))["delta_pp"] != 0.0
+        and (
+            abs(args[2] + hedge["delta_pp"] - hedge["hedge_alvo_pct"]) > 0.1
+            or abs(hedge["delta_pp"]) < args[4] - 0.1
+            or SINAL_DO_ROTULO[hedge["acao"]] != (1 if hedge["delta_pp"] > 0 else -1)
+            or hedge["acao"].endswith("forte") != (abs(hedge["delta_pp"]) >= 20.0)
+        )
+    ]
+    assert violacoes[:3] == []
+
+
+def test_hedge_desejado_fica_em_0_100_e_na_meta_mais_ou_menos_20():
+    piso = max(0.0, DEFAULT_HEDGE_META_PCT - 20.0)
+    teto = min(100.0, DEFAULT_HEDGE_META_PCT + 20.0)
+    violacoes = [
+        (args, hedge)
+        for args in HEDGE_GRADE
+        if not piso <= (hedge := _hedge(*args))["hedge_alvo_pct"] <= teto
+    ]
+    assert violacoes[:3] == []
 
 
 BOOKS = [

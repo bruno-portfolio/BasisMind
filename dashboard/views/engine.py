@@ -102,7 +102,7 @@ SCENARIOS = {
     "Chicago spike": dict(
         story="Chicago jumped 8% in five days with no confirmed fundamental story. "
         "Chasing it is negative asymmetry — so the engine holds the physical and "
-        "uses the spike as a hedging window instead (+20pp).",
+        "raises the hedge target to its +20pp ceiling instead.",
         dt=date(2024, 7, 15),
         values=SCENARIO_VALUES["Chicago spike"],
         book=None,
@@ -142,7 +142,7 @@ with col_right:
 
     st.markdown("##### Overrides")
     override_chips(report.overrides_ativos)
-    if override_changed_action(inputs):
+    if override_changed_action(inputs, scenario["book"]):
         st.warning(
             "**An override tightened the score** — the recommendation above comes "
             "from the override rule, not the blend alone.",

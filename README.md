@@ -110,6 +110,10 @@ pytest
 | **Demand** | 15% | Export pace vs 5-year average |
 | **FX Rate** | 10% | USD/BRL variation (margin modulator) |
 
+## Hedge Axis
+
+The desired hedge is the book's target tilted by the Chicago percentile: `(P − 50) / 30 × 20`, capped at ±20pp (P80 → +20pp, P20 → −20pp) and kept within 0–100%. An order goes out only when the desired hedge is at least 10pp away from the current one (the no-trade band, hand-set and illustrative, configurable per book); inside the band the call is HOLD. `delta_pp` is the order, `hedge_alvo_pct` the desired hedge.
+
 ## Override Rules
 
 Overrides **dominate** the score when triggered:
@@ -184,7 +188,7 @@ print(f"Physical: {report.recomendacao_fisica['acao']}")
 print(f"Hedge: {report.recomendacao_hedge['acao']}")
 # Score: 91.3
 # Physical: aumentar_forte
-# Hedge: aumentar
+# Hedge: aumentar_forte
 ```
 
 ## JSON Output
@@ -200,9 +204,10 @@ print(f"Hedge: {report.recomendacao_hedge['acao']}")
     "sizing_pct": 25.0
   },
   "recomendacao_hedge": {
-    "acao": "aumentar",
-    "intensidade": "moderada",
-    "delta_pp": 10.0
+    "acao": "aumentar_forte",
+    "intensidade": "forte",
+    "delta_pp": 28.3,
+    "hedge_alvo_pct": 73.3
   },
   "componentes": {
     "lineup": {"score": 100.0, "var_semanal": 15.0},
@@ -215,7 +220,7 @@ print(f"Hedge: {report.recomendacao_hedge['acao']}")
   "override_dominante": null,
   "modulacao_aplicada": false,
   "modulacao_razao": null,
-  "justificativa": "Fisico muito_forte (score 91) | Drivers: lineup forte, competitividade forte | Recomendacao: aumentar_forte (fisica), aumentar (hedge)"
+  "justificativa": "Fisico muito_forte (score 91) | Drivers: lineup forte, competitividade forte | Recomendacao: aumentar_forte (fisica), aumentar_forte (hedge)"
 }
 ```
 

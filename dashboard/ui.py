@@ -2,7 +2,9 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
+from basismind.book import BookState
 from basismind.config import (
+    DEFAULT_HEDGE_META_PCT,
     FREIGHT_ABNORMAL_WEIGHT_MODIFIER,
     SCORING_FISICO_FORTE,
     SCORING_FISICO_FRACO,
@@ -16,7 +18,7 @@ from basismind.config import (
 )
 from basismind.engine import MarketInputs
 from basismind.overrides import evaluate_overrides
-from basismind.scoring import compute_scoring
+from basismind.scoring import HEDGE_BANDA_PP, compute_scoring
 
 BG = "#0B0F17"
 SURFACE = "#131A26"
@@ -305,9 +307,15 @@ def recommendation_cards(report) -> None:
     action_card(
         "Chicago hedge",
         report.recomendacao_hedge["acao"],
-        f"delta {report.recomendacao_hedge['delta_pp']:+.0f}pp vs target · "
-        f"{INTENSITY_LABELS[report.recomendacao_hedge['intensidade']]} intensity",
+        hedge_order_text(report.recomendacao_hedge)
+        + f" · {INTENSITY_LABELS[report.recomendacao_hedge['intensidade']]} intensity",
     )
+
+
+def hedge_order_text(hedge: dict) -> str:
+    if hedge["delta_pp"] == 0:
+        return f"no order · target {hedge['hedge_alvo_pct']:.0f}%"
+    return f"order {hedge['delta_pp']:+.0f}pp → {hedge['hedge_alvo_pct']:.0f}%"
 
 
 def override_chips(active: list[str]) -> None:
@@ -383,7 +391,14 @@ def effective_weights(freight_is_abnormal: bool = False) -> dict[str, float]:
     return {key: weight / total for key, weight in weights.items()}
 
 
-def override_changed_action(inputs: MarketInputs) -> bool:
+def override_changed_action(
+    inputs: MarketInputs, book: BookState | None = None
+) -> bool:
+    hedge_book = dict(
+        hedge_atual_pct=book.hedge_atual_pct if book else DEFAULT_HEDGE_META_PCT,
+        hedge_meta_pct=book.hedge_meta_pct if book else DEFAULT_HEDGE_META_PCT,
+        banda_hedge_pp=book.banda_hedge_pp if book else HEDGE_BANDA_PP,
+    )
     scoring = compute_scoring(
         dt=inputs.dt,
         var_semanal_lineup=inputs.var_semanal_lineup,
@@ -396,6 +411,7 @@ def override_changed_action(inputs: MarketInputs) -> bool:
         competitiveness_weight_modifier=(
             FREIGHT_ABNORMAL_WEIGHT_MODIFIER if inputs.freight_is_abnormal else 1.0
         ),
+        **hedge_book,
     )
     evaluation = evaluate_overrides(
         var_semanal_lineup=inputs.var_semanal_lineup,
@@ -407,6 +423,7 @@ def override_changed_action(inputs: MarketInputs) -> bool:
         narrativa_confirmada=inputs.narrativa_confirmada,
         original_physical=scoring.physical,
         original_hedge=scoring.hedge,
+        **hedge_book,
     )
     return (
         evaluation.final_physical != evaluation.original_physical

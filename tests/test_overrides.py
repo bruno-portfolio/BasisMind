@@ -25,6 +25,7 @@ NEUTRAL_HEDGE = HedgeResult(
     recommendation=HedgeRecommendation.MANTER,
     intensity=Intensity.NEUTRA,
     delta_pp=0.0,
+    hedge_alvo_pct=60.0,
 )
 
 TRIPLE_OVERRIDE = dict(
@@ -104,9 +105,7 @@ class TestChicagoEspeculativo:
         override = check_chicago_especulativo(True, False)
         assert override is not None
         assert override.physical_action.recommendation == PhysicalRecommendation.MANTER
-        assert (
-            override.hedge_action.recommendation == HedgeRecommendation.AUMENTAR_FORTE
-        )
+        assert override.hedge_inclinacao_pp == 20.0
 
     def test_spike_com_narrativa_confirmada_nao_ativa(self):
         assert check_chicago_especulativo(True, True) is None
@@ -155,6 +154,7 @@ class TestEvaluateOverrides:
                 recommendation=HedgeRecommendation.REDUZIR,
                 intensity=Intensity.MODERADA,
                 delta_pp=-10.0,
+                hedge_alvo_pct=50.0,
             ),
         )
         assert evaluation.dominant_override.type == OverrideType.LOGISTICA
@@ -166,6 +166,23 @@ class TestEvaluateOverrides:
             evaluation.final_hedge.recommendation == HedgeRecommendation.AUMENTAR_FORTE
         )
         assert evaluation.final_hedge.delta_pp == 20.0
+        assert evaluation.final_hedge.hedge_alvo_pct == 80.0
+
+    def test_spike_dentro_da_banda_sobe_o_alvo_sem_ordem(self):
+        evaluation = evaluate(is_speculative_spike=True, hedge_atual_pct=75.0)
+        assert evaluation.final_hedge.recommendation == HedgeRecommendation.MANTER
+        assert evaluation.final_hedge.delta_pp == 0.0
+        assert evaluation.final_hedge.hedge_alvo_pct == 80.0
+
+    def test_spike_nao_baixa_alvo_mais_alto(self):
+        alvo_alto = HedgeResult(
+            recommendation=HedgeRecommendation.AUMENTAR_FORTE,
+            intensity=Intensity.FORTE,
+            delta_pp=20.0,
+            hedge_alvo_pct=80.0,
+        )
+        evaluation = evaluate(is_speculative_spike=True, original_hedge=alvo_alto)
+        assert evaluation.final_hedge == alvo_alto
 
     def test_spike_com_override_fisico_de_prioridade_maior(self):
         evaluation = evaluate(

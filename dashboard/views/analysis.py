@@ -235,7 +235,7 @@ with tab_zones:
 | 2 | **Joint Drop** | line-up < −10% **and** premium < P40 | REDUCE (−20%) |
 | 3 | **Premium Trap** | premium > P80 **and** line-up < −10% | STRONG REDUCE (−25%) |
 | 4 | **Competitiveness** | adjusted spread > +15 USD/ton | REDUCE (−15%) |
-| 5 | **Chicago Spike** | >5% in 5d without confirmed narrative | HOLD physical, hedge +20pp |
+| 5 | **Chicago Spike** | >5% in 5d without confirmed narrative | HOLD physical, hedge target +20pp |
 
 On each axis, the lowest priority number that acts there wins — and only if
 it is tighter than the score.
@@ -243,12 +243,19 @@ it is tighter than the score.
 
     st.markdown("##### Hedge axis — driven by Chicago percentile")
     st.markdown("""
-| Chicago percentile | Recommendation | Delta vs target |
-|--------------------|----------------|-----------------|
-| ≥ 80 | STRONG INCREASE | +20pp |
-| 65 – 80 | INCREASE | +10pp |
-| 50 – 65 with spike | INCREASE | +10pp |
-| 35 – 65 | HOLD | 0pp |
-| 20 – 35 | REDUCE | −10pp |
-| < 20 | STRONG REDUCE | −20pp |
+Desired hedge = book target + tilt, kept within 0–100%. The tilt is
+`(P − 50) / 30 × 20`, capped at ±20pp: P65 → +10pp, P80 → +20pp, P35 → −10pp,
+P20 → −20pp. A spike with P ≥ 50 lifts the tilt to at least +10pp.
+
+An order goes out only when the desired hedge is at least 10pp (the no-trade
+band, hand-set, illustrative) away from the current hedge; the order closes
+the whole gap. The label comes from the order size:
+
+| Order | Recommendation |
+|-------|----------------|
+| none (inside the band) | HOLD |
+| +band to +20pp | INCREASE |
+| ≥ +20pp | STRONG INCREASE |
+| −band to −20pp | REDUCE |
+| ≤ −20pp | STRONG REDUCE |
 """)

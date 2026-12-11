@@ -211,7 +211,7 @@ def run_decision_engine(
             exposicao_fisica_pct=0.0,
             limite_long_pct=DEFAULT_LIMITE_LONG_PCT,
             limite_short_pct=DEFAULT_LIMITE_SHORT_PCT,
-            hedge_atual_pct=0.0,
+            hedge_atual_pct=DEFAULT_HEDGE_META_PCT,
             hedge_meta_pct=DEFAULT_HEDGE_META_PCT,
         )
 
@@ -227,6 +227,9 @@ def run_decision_engine(
         competitiveness_weight_modifier=(
             FREIGHT_ABNORMAL_WEIGHT_MODIFIER if inputs.freight_is_abnormal else 1.0
         ),
+        hedge_atual_pct=book.hedge_atual_pct,
+        hedge_meta_pct=book.hedge_meta_pct,
+        banda_hedge_pp=book.banda_hedge_pp,
     )
 
     override_eval = evaluate_overrides(
@@ -239,6 +242,9 @@ def run_decision_engine(
         narrativa_confirmada=inputs.narrativa_confirmada,
         original_physical=scoring.physical,
         original_hedge=scoring.hedge,
+        hedge_atual_pct=book.hedge_atual_pct,
+        hedge_meta_pct=book.hedge_meta_pct,
+        banda_hedge_pp=book.banda_hedge_pp,
     )
 
     modulated = modulate_by_book(
@@ -276,6 +282,7 @@ def run_decision_engine(
             "acao": modulated.hedge.recommendation.value,
             "intensidade": modulated.hedge.intensity.value,
             "delta_pp": round(modulated.hedge.delta_pp, 1),
+            "hedge_alvo_pct": round(modulated.hedge.hedge_alvo_pct, 1),
         },
         componentes={
             "lineup": {
@@ -317,7 +324,7 @@ class DecisionEngine:
             exposicao_fisica_pct=0.0,
             limite_long_pct=DEFAULT_LIMITE_LONG_PCT,
             limite_short_pct=DEFAULT_LIMITE_SHORT_PCT,
-            hedge_atual_pct=0.0,
+            hedge_atual_pct=DEFAULT_HEDGE_META_PCT,
             hedge_meta_pct=DEFAULT_HEDGE_META_PCT,
         )
         self._last_report: DecisionReport | None = None

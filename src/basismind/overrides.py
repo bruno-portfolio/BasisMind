@@ -8,13 +8,17 @@ from .config import (
     PREMIUM_THRESHOLD_BAIXO,
     PREMIUM_THRESHOLD_ALTO,
     CRITICAL_SPREAD_THRESHOLD,
+    DEFAULT_HEDGE_META_PCT,
 )
 from .scoring import (
+    HEDGE_BANDA_PP,
+    HEDGE_INCLINACAO_MAX_PP,
     PhysicalRecommendation,
-    HedgeRecommendation,
     Intensity,
     PhysicalResult,
     HedgeResult,
+    compute_hedge_alvo,
+    compute_hedge_order,
 )
 
 
@@ -40,7 +44,7 @@ class Override:
     type: OverrideType
     reason: str
     physical_action: PhysicalResult | None
-    hedge_action: HedgeResult | None
+    hedge_inclinacao_pp: float | None
     priority: int
 
     @property
@@ -49,7 +53,7 @@ class Override:
 
     @property
     def affects_hedge(self) -> bool:
-        return self.hedge_action is not None
+        return self.hedge_inclinacao_pp is not None
 
 
 @dataclass(frozen=True)
@@ -85,7 +89,7 @@ def check_queda_conjunta(
                 intensity=Intensity.FORTE,
                 sizing_pct=-20.0,
             ),
-            hedge_action=None,
+            hedge_inclinacao_pp=None,
             priority=OVERRIDE_PRIORITY[OverrideType.QUEDA_CONJUNTA],
         )
     return None
@@ -110,7 +114,7 @@ def check_armadilha_premio(
                 intensity=Intensity.FORTE,
                 sizing_pct=-25.0,
             ),
-            hedge_action=None,
+            hedge_inclinacao_pp=None,
             priority=OVERRIDE_PRIORITY[OverrideType.ARMADILHA_PREMIO],
         )
     return None
@@ -130,7 +134,7 @@ def check_logistica(
                 intensity=Intensity.FORTE,
                 sizing_pct=-30.0,
             ),
-            hedge_action=None,
+            hedge_inclinacao_pp=None,
             priority=OVERRIDE_PRIORITY[OverrideType.LOGISTICA],
         )
     return None
@@ -149,11 +153,7 @@ def check_chicago_especulativo(
                 intensity=Intensity.MODERADA,
                 sizing_pct=0.0,
             ),
-            hedge_action=HedgeResult(
-                recommendation=HedgeRecommendation.AUMENTAR_FORTE,
-                intensity=Intensity.FORTE,
-                delta_pp=20.0,
-            ),
+            hedge_inclinacao_pp=HEDGE_INCLINACAO_MAX_PP,
             priority=OVERRIDE_PRIORITY[OverrideType.CHICAGO_ESPECULATIVO],
         )
     return None
@@ -171,7 +171,7 @@ def check_competitividade_critica(
                 intensity=Intensity.MODERADA,
                 sizing_pct=-15.0,
             ),
-            hedge_action=None,
+            hedge_inclinacao_pp=None,
             priority=OVERRIDE_PRIORITY[OverrideType.COMPETITIVIDADE_CRITICA],
         )
     return None
@@ -187,6 +187,9 @@ def evaluate_overrides(
     narrativa_confirmada: bool,
     original_physical: PhysicalResult,
     original_hedge: HedgeResult,
+    hedge_atual_pct: float = DEFAULT_HEDGE_META_PCT,
+    hedge_meta_pct: float = DEFAULT_HEDGE_META_PCT,
+    banda_hedge_pp: float = HEDGE_BANDA_PP,
 ) -> OverrideEvaluation:
     active: list[Override] = []
 
@@ -214,15 +217,21 @@ def evaluate_overrides(
     physical_action = next(
         (o.physical_action for o in active if o.physical_action), None
     )
-    hedge_action = next((o.hedge_action for o in active if o.hedge_action), None)
+    hedge_inclinacao = next(
+        (o.hedge_inclinacao_pp for o in active if o.affects_hedge), None
+    )
 
     final_physical = original_physical
     if physical_action and physical_action.sizing_pct <= original_physical.sizing_pct:
         final_physical = physical_action
 
     final_hedge = original_hedge
-    if hedge_action and hedge_action.delta_pp > original_hedge.delta_pp:
-        final_hedge = hedge_action
+    if hedge_inclinacao is not None:
+        hedge_alvo = compute_hedge_alvo(hedge_meta_pct, hedge_inclinacao)
+        if hedge_alvo > original_hedge.hedge_alvo_pct:
+            final_hedge = compute_hedge_order(
+                hedge_alvo, hedge_atual_pct, banda_hedge_pp
+            )
 
     return OverrideEvaluation(
         active_overrides=tuple(active),
@@ -255,8 +264,10 @@ def get_override_justification(evaluation: OverrideEvaluation) -> str:
 
     if evaluation.final_hedge != evaluation.original_hedge:
         lines.append(
-            f"Acao hedge: {evaluation.final_hedge.recommendation.value} "
-            f"(era: {evaluation.original_hedge.recommendation.value})"
+            f"Acao hedge: {evaluation.final_hedge.recommendation.value}, "
+            f"alvo {evaluation.final_hedge.hedge_alvo_pct:.0f}% "
+            f"(era: {evaluation.original_hedge.recommendation.value}, "
+            f"alvo {evaluation.original_hedge.hedge_alvo_pct:.0f}%)"
         )
 
     return " | ".join(lines)

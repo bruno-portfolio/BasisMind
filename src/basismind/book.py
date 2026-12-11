@@ -6,6 +6,7 @@ from .config import (
     BOOK_HEDGE_TOLERANCE_PP,
 )
 from .scoring import (
+    HEDGE_BANDA_PP,
     PhysicalRecommendation,
     HedgeRecommendation,
     Intensity,
@@ -21,6 +22,7 @@ class BookState:
     limite_short_pct: float
     hedge_atual_pct: float
     hedge_meta_pct: float
+    banda_hedge_pp: float = HEDGE_BANDA_PP
 
     @property
     def exposicao_disponivel_long(self) -> float:
@@ -118,6 +120,7 @@ def modulate_by_book(
                 recommendation=HedgeRecommendation.MANTER,
                 intensity=Intensity.NEUTRA,
                 delta_pp=0.0,
+                hedge_alvo_pct=hedge.hedge_alvo_pct,
             )
             hedge_modulated = True
             reasons.append(
@@ -134,6 +137,7 @@ def modulate_by_book(
                 recommendation=HedgeRecommendation.MANTER,
                 intensity=Intensity.NEUTRA,
                 delta_pp=0.0,
+                hedge_alvo_pct=hedge.hedge_alvo_pct,
             )
             hedge_modulated = True
             reasons.append(

@@ -21,17 +21,20 @@ HEDGE_AUMENTAR = HedgeResult(
     recommendation=HedgeRecommendation.AUMENTAR,
     intensity=Intensity.MODERADA,
     delta_pp=10.0,
+    hedge_alvo_pct=70.0,
 )
 HEDGE_MANTER = HedgeResult(
     recommendation=HedgeRecommendation.MANTER,
     intensity=Intensity.NEUTRA,
     delta_pp=0.0,
+    hedge_alvo_pct=60.0,
 )
 
 HEDGE_REDUZIR = HedgeResult(
     recommendation=HedgeRecommendation.REDUZIR,
     intensity=Intensity.MODERADA,
     delta_pp=-10.0,
+    hedge_alvo_pct=50.0,
 )
 
 

@@ -168,7 +168,8 @@ class TestRunDecisionEngine:
         report = run_decision_engine(inputs, make_book())
         assert report.override_dominante == "logistica"
         assert report.recomendacao_hedge["acao"] == "aumentar_forte"
-        assert report.recomendacao_hedge["delta_pp"] == 20.0
+        assert report.recomendacao_hedge["hedge_alvo_pct"] == 80.0
+        assert report.recomendacao_hedge["delta_pp"] == 35.0
 
     def test_sizing_cortado_pelo_book_reporta_modulacao(self):
         inputs = make_inputs(**OPPORTUNITY)
@@ -180,15 +181,12 @@ class TestRunDecisionEngine:
             "Sizing limitado pelo headroom do book (25.0% -> 1.0%)"
         )
 
-    def test_sizing_cortado_junta_razao_do_book(self):
-        inputs = make_inputs(**OPPORTUNITY)
-        report = run_decision_engine(
-            inputs, make_book(exposicao=79.0, hedge_atual=85.0)
-        )
-        assert report.modulacao_razao == (
-            "Hedge acima da meta + tolerancia (85.0% vs meta 60.0%)"
-            " | Sizing limitado pelo headroom do book (25.0% -> 1.0%)"
-        )
+    def test_hedge_acima_da_meta_reduz_ate_o_alvo(self):
+        report = run_decision_engine(make_inputs(), make_book(hedge_atual=85.0))
+        assert report.recomendacao_hedge["acao"] == "reduzir"
+        assert report.recomendacao_hedge["hedge_alvo_pct"] == 70.0
+        assert report.recomendacao_hedge["delta_pp"] == -15.0
+        assert not report.modulacao_aplicada
 
     def test_exposicao_acima_do_limite_long_e_reportada(self):
         report = run_decision_engine(make_inputs(), make_book(exposicao=95.0))
@@ -215,12 +213,15 @@ class TestRunDecisionEngine:
             assert not report.modulacao_aplicada
             assert report.modulacao_razao is None
 
-    def test_book_padrao_bloqueia_reducao_de_hedge(self):
-        report = run_decision_engine(make_inputs(chicago_percentile=0.0))
-        assert report.recomendacao_hedge["acao"] == "manter"
-        assert report.recomendacao_hedge["delta_pp"] == 0.0
-        assert report.modulacao_aplicada
-        assert "abaixo da meta" in report.modulacao_razao
+    def test_book_padrao_nasce_com_hedge_na_meta(self):
+        report = run_decision_engine(make_inputs(chicago_percentile=50.0))
+        assert DecisionEngine().book.hedge_atual_pct == 60.0
+        assert report.recomendacao_hedge == {
+            "acao": "manter",
+            "intensidade": "neutra",
+            "delta_pp": 0.0,
+            "hedge_alvo_pct": 60.0,
+        }
 
 
 class TestDecisionEngineClass:

@@ -28,11 +28,12 @@ with tab_glossary:
 | **Crop regime** | Brazil ships most soybeans Mar–Jul (*safra*). Premiums behave so differently across regimes that comparing a March premium with an October one is meaningless — hence percentile-by-regime. |
 | **Percentile** | Where today's value ranks vs 3 years of the same regime. P82 = richer than 82% of comparable days. Robust to outliers, assumes no distribution. |
 | **Z-score (pace)** | Weekly exports vs the 5-year average for that same calendar week, in standard deviations. +1.5σ = demand running very hot. |
-| **Hedge** | A short position in Chicago futures protecting physical inventory from board-price moves. The engine recommends a hedge ratio relative to a target. |
+| **Hedge** | A short position in Chicago futures protecting physical inventory from board-price moves. The engine sets a desired hedge ratio (the book's target tilted by Chicago) and orders only the gap from the current hedge. |
 | **Book** | Your current position: physical exposure vs long/short limits, current hedge vs target. The book never changes what the market says — it caps what you can do about it. |
 | **Sizing** | The suggested change in physical position, as % of capacity. Bounded ±25%, then capped by available book headroom. |
 | **Override** | A rule that replaces the score's recommendation when a pattern that rarely forgives shows up. Five exist; the most conservative one wins. |
-| **Modulation** | The book stepping in: at the long limit, INCREASE becomes HOLD; over-hedged, hedge increases are blocked; under-hedged, hedge cuts are blocked; sizing trimmed to the book headroom is flagged too. Always reported explicitly. |
+| **Modulation** | The book stepping in: at the long limit, INCREASE becomes HOLD; sizing trimmed to the book headroom is flagged too. Always reported explicitly. The hedge never needs it: its desired ratio already stays within the target ±20pp. |
+| **No-trade band** | The hedge moves only when the desired ratio is at least 10pp away from the current one; inside the band the day's call is HOLD. Configurable per book (`banda_hedge_pp`); the 10pp default is hand-set, illustrative. |
 """)
 
 with tab_components:
@@ -127,13 +128,15 @@ rich premium is a window to sell into, not a reason to hold.
 **Logic:** buyers have a cheaper origin one click away. Volume migrates to
 the US Gulf until Brazil reprices.
 
-### 5 · Chicago Spike — `HOLD instead of buying · hedge +20pp`
+### 5 · Chicago Spike — `HOLD instead of buying · hedge target +20pp`
 
 **Fires when:** Chicago rose more than 5% in 5 days **without** a confirmed
 fundamental narrative (drought, war, policy).
 
 **Logic:** chasing a speculative rally is negative asymmetry. Don't buy the
-move — use it as a hedging window.
+move — use it as a hedging window: the desired hedge goes to the book's
+target +20pp (the ceiling of the Chicago tilt). It only ever raises the
+desired hedge, and the order still has to clear the no-trade band.
 """)
 
 with tab_architecture:
@@ -236,9 +239,10 @@ Output of `report.to_json()` for the inputs above:
     "sizing_pct": 25.0
   },
   "recomendacao_hedge": {
-    "acao": "aumentar",
-    "intensidade": "moderada",
-    "delta_pp": 10.0
+    "acao": "aumentar_forte",
+    "intensidade": "forte",
+    "delta_pp": 28.3,
+    "hedge_alvo_pct": 73.3
   },
   "componentes": {
     "lineup": {"score": 100.0, "var_semanal": 15.0},
@@ -251,7 +255,7 @@ Output of `report.to_json()` for the inputs above:
   "override_dominante": null,
   "modulacao_aplicada": false,
   "modulacao_razao": null,
-  "justificativa": "Fisico muito_forte (score 91) | Drivers: lineup forte, competitividade forte | Recomendacao: aumentar_forte (fisica), aumentar (hedge)"
+  "justificativa": "Fisico muito_forte (score 91) | Drivers: lineup forte, competitividade forte | Recomendacao: aumentar_forte (fisica), aumentar_forte (hedge)"
 }
 ```
 """)

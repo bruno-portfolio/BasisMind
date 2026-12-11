@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum
+from typing import Final
 
 from .config import (
     SCORING_WEIGHT_LINEUP,
@@ -20,11 +21,13 @@ from .config import (
     SCORING_FISICO_FORTE,
     SCORING_FISICO_FRACO,
     SCORING_FISICO_MUITO_FRACO,
-    HEDGE_PERCENTIL_MUITO_ALTO,
-    HEDGE_PERCENTIL_ALTO,
-    HEDGE_PERCENTIL_BAIXO,
-    HEDGE_PERCENTIL_MUITO_BAIXO,
+    DEFAULT_HEDGE_META_PCT,
 )
+
+HEDGE_INCLINACAO_MAX_PP: Final[float] = 20.0
+HEDGE_INCLINACAO_ESCALA_PERCENTIL: Final[float] = 30.0
+HEDGE_INCLINACAO_SPIKE_PP: Final[float] = 10.0
+HEDGE_BANDA_PP: Final[float] = 10.0
 
 
 class PhysicalRecommendation(Enum):
@@ -87,6 +90,7 @@ class HedgeResult:
     recommendation: HedgeRecommendation
     intensity: Intensity
     delta_pp: float
+    hedge_alvo_pct: float
 
 
 @dataclass(frozen=True)
@@ -263,45 +267,68 @@ def compute_physical_recommendation(score: float) -> PhysicalResult:
     )
 
 
+def compute_hedge_inclinacao(
+    chicago_percentile: float,
+    is_speculative_spike: bool = False,
+) -> float:
+    inclinacao = _clamp(
+        (chicago_percentile - 50.0)
+        / HEDGE_INCLINACAO_ESCALA_PERCENTIL
+        * HEDGE_INCLINACAO_MAX_PP,
+        -HEDGE_INCLINACAO_MAX_PP,
+        HEDGE_INCLINACAO_MAX_PP,
+    )
+    if is_speculative_spike and chicago_percentile >= 50:
+        return max(inclinacao, HEDGE_INCLINACAO_SPIKE_PP)
+    return inclinacao
+
+
+def compute_hedge_order(
+    hedge_alvo_pct: float,
+    hedge_atual_pct: float,
+    banda_pp: float = HEDGE_BANDA_PP,
+) -> HedgeResult:
+    delta = hedge_alvo_pct - hedge_atual_pct
+    if abs(delta) < banda_pp or delta == 0:
+        return HedgeResult(
+            recommendation=HedgeRecommendation.MANTER,
+            intensity=Intensity.NEUTRA,
+            delta_pp=0.0,
+            hedge_alvo_pct=hedge_alvo_pct,
+        )
+    forte = abs(delta) >= HEDGE_INCLINACAO_MAX_PP
+    if delta > 0:
+        recommendation = (
+            HedgeRecommendation.AUMENTAR_FORTE
+            if forte
+            else HedgeRecommendation.AUMENTAR
+        )
+    else:
+        recommendation = (
+            HedgeRecommendation.REDUZIR_FORTE if forte else HedgeRecommendation.REDUZIR
+        )
+    return HedgeResult(
+        recommendation=recommendation,
+        intensity=Intensity.FORTE if forte else Intensity.MODERADA,
+        delta_pp=delta,
+        hedge_alvo_pct=hedge_alvo_pct,
+    )
+
+
+def compute_hedge_alvo(hedge_meta_pct: float, inclinacao_pp: float) -> float:
+    return _clamp(hedge_meta_pct + inclinacao_pp)
+
+
 def compute_hedge_recommendation(
     chicago_percentile: float,
     is_speculative_spike: bool = False,
+    hedge_atual_pct: float = DEFAULT_HEDGE_META_PCT,
+    hedge_meta_pct: float = DEFAULT_HEDGE_META_PCT,
+    banda_pp: float = HEDGE_BANDA_PP,
 ) -> HedgeResult:
-    if chicago_percentile >= HEDGE_PERCENTIL_MUITO_ALTO:
-        return HedgeResult(
-            recommendation=HedgeRecommendation.AUMENTAR_FORTE,
-            intensity=Intensity.FORTE,
-            delta_pp=20.0,
-        )
-
-    if is_speculative_spike and chicago_percentile >= 50:
-        return HedgeResult(
-            recommendation=HedgeRecommendation.AUMENTAR,
-            intensity=Intensity.MODERADA,
-            delta_pp=10.0,
-        )
-    if chicago_percentile >= HEDGE_PERCENTIL_ALTO:
-        return HedgeResult(
-            recommendation=HedgeRecommendation.AUMENTAR,
-            intensity=Intensity.MODERADA,
-            delta_pp=10.0,
-        )
-    if chicago_percentile <= HEDGE_PERCENTIL_MUITO_BAIXO:
-        return HedgeResult(
-            recommendation=HedgeRecommendation.REDUZIR_FORTE,
-            intensity=Intensity.FORTE,
-            delta_pp=-20.0,
-        )
-    if chicago_percentile <= HEDGE_PERCENTIL_BAIXO:
-        return HedgeResult(
-            recommendation=HedgeRecommendation.REDUZIR,
-            intensity=Intensity.MODERADA,
-            delta_pp=-10.0,
-        )
-    return HedgeResult(
-        recommendation=HedgeRecommendation.MANTER,
-        intensity=Intensity.NEUTRA,
-        delta_pp=0.0,
+    inclinacao = compute_hedge_inclinacao(chicago_percentile, is_speculative_spike)
+    return compute_hedge_order(
+        compute_hedge_alvo(hedge_meta_pct, inclinacao), hedge_atual_pct, banda_pp
     )
 
 
@@ -315,6 +342,9 @@ def compute_scoring(
     chicago_percentile: float,
     chicago_is_spike: bool = False,
     competitiveness_weight_modifier: float = 1.0,
+    hedge_atual_pct: float = DEFAULT_HEDGE_META_PCT,
+    hedge_meta_pct: float = DEFAULT_HEDGE_META_PCT,
+    banda_hedge_pp: float = HEDGE_BANDA_PP,
 ) -> ScoringResult:
     components = compute_component_scores(
         var_semanal_lineup=var_semanal_lineup,
@@ -327,7 +357,13 @@ def compute_scoring(
     score_fisico = compute_score_fisico(components, competitiveness_weight_modifier)
     classification = classify_score_fisico(score_fisico)
     physical = compute_physical_recommendation(score_fisico)
-    hedge = compute_hedge_recommendation(chicago_percentile, chicago_is_spike)
+    hedge = compute_hedge_recommendation(
+        chicago_percentile,
+        chicago_is_spike,
+        hedge_atual_pct,
+        hedge_meta_pct,
+        banda_hedge_pp,
+    )
 
     return ScoringResult(
         date=dt,
