@@ -99,6 +99,8 @@ streamlit run dashboard/app.py
 
 Open **http://localhost:8501** in your browser.
 
+**Decision History** page: the engine run on each of the 522 trading days of 2023–2024 with rolling-window inputs and a stateful hedge (physical score against the action bands, hedge held vs desired with every order, override episodes, churn metrics). Synthetic data, illustrative thresholds; not a backtest, so no P&L is computed.
+
 ### Run the Tests
 
 ```bash

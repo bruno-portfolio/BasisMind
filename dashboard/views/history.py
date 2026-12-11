@@ -31,7 +31,9 @@ st.title("Decision History")
 st.caption(
     "The engine run on every trading day of 2023–2024, one day at a time, each "
     "day seeing only the data up to that day — the same rolling-window inputs the "
-    "Overview computes for the last day. Synthetic data, illustrative thresholds."
+    "Overview computes for the last day. Synthetic data, illustrative thresholds. "
+    "The demand z-score baseline uses up to 5 prior years: 4 for 2023, since the "
+    "history starts in 2019."
 )
 
 
