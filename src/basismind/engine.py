@@ -305,11 +305,7 @@ def run_decision_engine(
             if override_eval.dominant_override
             else None
         ),
-        modulacao_aplicada=(
-            modulated.physical_was_modulated
-            or modulated.hedge_was_modulated
-            or sizing_cortado
-        ),
+        modulacao_aplicada=bool(razoes),
         modulacao_razao=" | ".join(razoes) if razoes else None,
         justificativa=justificativa,
     )

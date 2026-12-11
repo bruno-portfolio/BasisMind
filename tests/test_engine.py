@@ -190,6 +190,31 @@ class TestRunDecisionEngine:
             " | Sizing limitado pelo headroom do book (25.0% -> 1.0%)"
         )
 
+    def test_exposicao_acima_do_limite_long_e_reportada(self):
+        report = run_decision_engine(make_inputs(), make_book(exposicao=95.0))
+        assert report.recomendacao_fisica["acao"] == "manter"
+        assert report.recomendacao_fisica["sizing_pct"] == 0.0
+        assert report.modulacao_aplicada
+        assert report.modulacao_razao == (
+            "Exposicao acima do limite long (95.0% vs limite 80.0%)"
+        )
+
+    def test_exposicao_abaixo_do_limite_short_e_reportada(self):
+        report = run_decision_engine(make_inputs(), make_book(exposicao=-60.0))
+        assert report.recomendacao_fisica["acao"] == "manter"
+        assert report.recomendacao_fisica["sizing_pct"] == 0.0
+        assert report.modulacao_aplicada
+        assert report.modulacao_razao == (
+            "Exposicao abaixo do limite short (-60.0% vs limite -50.0%)"
+        )
+
+    def test_exposicao_dentro_dos_limites_nao_modula(self):
+        for exposicao in (-50.0, 0.0, 80.0):
+            report = run_decision_engine(make_inputs(), make_book(exposicao=exposicao))
+            assert report.recomendacao_fisica["acao"] == "manter"
+            assert not report.modulacao_aplicada
+            assert report.modulacao_razao is None
+
     def test_book_padrao_bloqueia_reducao_de_hedge(self):
         report = run_decision_engine(make_inputs(chicago_percentile=0.0))
         assert report.recomendacao_hedge["acao"] == "manter"

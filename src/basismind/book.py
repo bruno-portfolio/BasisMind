@@ -71,6 +71,18 @@ def modulate_by_book(
     hedge_modulated = False
     reasons: list[str] = []
 
+    if book.exposicao_fisica_pct > book.limite_long_pct:
+        reasons.append(
+            f"Exposicao acima do limite long "
+            f"({book.exposicao_fisica_pct}% vs limite {book.limite_long_pct}%)"
+        )
+
+    if book.exposicao_fisica_pct < book.limite_short_pct:
+        reasons.append(
+            f"Exposicao abaixo do limite short "
+            f"({book.exposicao_fisica_pct}% vs limite {book.limite_short_pct}%)"
+        )
+
     if physical.recommendation in (
         PhysicalRecommendation.AUMENTAR,
         PhysicalRecommendation.AUMENTAR_FORTE,
