@@ -86,3 +86,36 @@ def test_simulator_band_follows_current_hedge(hedge_atual, expected):
     at.run()
     assert not at.exception
     assert expected in at.caption[-1].value
+
+
+@pytest.mark.parametrize(
+    "scenario,expected",
+    [
+        (
+            "Export boom",
+            [
+                "Physical score 91/100 (very strong)",
+                "line-up (strong)",
+                "STRONG INCREASE, buy or originate 25% of capacity",
+                "sell Chicago futures to lift the hedge from 60% to 73%",
+            ],
+        ),
+        (
+            "Joint drop",
+            [
+                "The Joint Drop override has priority",
+                "REDUCE, sell 20% of capacity",
+                "no futures order today (desired hedge 53%)",
+            ],
+        ),
+    ],
+)
+def test_explain_decision_in_english(scenario, expected):
+    inputs = MarketInputs(
+        dt=date(2024, 5, 1), logistics_reason=None, **data.SCENARIO_VALUES[scenario]
+    )
+    text = ui.explain_decision(DecisionEngine().run(inputs))
+    for fragment in expected:
+        assert fragment in text
+    for portuguese in ("Fisico", "Drivers:", "Recomendacao", "OVERRIDE ATIVO", "|"):
+        assert portuguese not in text

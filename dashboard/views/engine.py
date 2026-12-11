@@ -9,6 +9,7 @@ from ui import (
     COMPONENT_LABELS,
     COMPONENT_WEIGHTS,
     contribution_waterfall,
+    explain_decision,
     note,
     override_changed_action,
     override_chips,
@@ -178,7 +179,7 @@ for col, (name, key, value, desc) in zip(st.columns(5), signal_rows):
     )
 
 st.markdown("")
-note(f"<b>Justification:</b> {report.justificativa}")
+note(f"<b>Justification:</b> {explain_decision(report)}")
 
 with st.expander("Full JSON report"):
     st.json(report.to_dict())

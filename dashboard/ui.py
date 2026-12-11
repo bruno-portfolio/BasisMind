@@ -16,7 +16,7 @@ from basismind.config import (
     SCORING_WEIGHT_LINEUP,
     SCORING_WEIGHT_PREMIUM,
 )
-from basismind.engine import MarketInputs
+from basismind.engine import DecisionReport, MarketInputs
 from basismind.overrides import evaluate_overrides
 from basismind.scoring import HEDGE_BANDA_PP, compute_scoring
 
@@ -316,6 +316,76 @@ def hedge_order_text(hedge: dict) -> str:
     if hedge["delta_pp"] == 0:
         return f"no order · target {hedge['hedge_alvo_pct']:.0f}%"
     return f"order {hedge['delta_pp']:+.0f}pp → {hedge['hedge_alvo_pct']:.0f}%"
+
+
+def _driver_label(score: float) -> str:
+    if score > SCORING_FISICO_FORTE:
+        return "strong"
+    if score < SCORING_FISICO_FRACO:
+        return "weak"
+    return "neutral"
+
+
+def explain_decision(report: DecisionReport) -> str:
+    drivers = sorted(
+        ["lineup", "premio", "competitividade"],
+        key=lambda k: abs(report.componentes[k]["score"] - 50),
+        reverse=True,
+    )[:2]
+    driver_text = " and ".join(
+        f"{COMPONENT_LABELS[k].lower()} ({_driver_label(report.componentes[k]['score'])})"
+        for k in drivers
+        if _driver_label(report.componentes[k]["score"]) != "neutral"
+    )
+    sentences = [
+        f"Physical score {report.score_fisico:.0f}/100 "
+        f"({CLASS_LABELS[report.classificacao].lower()}), "
+        + (
+            f"driven mostly by {driver_text}."
+            if driver_text
+            else "with no signal standing out."
+        )
+    ]
+
+    if report.override_dominante:
+        others = [
+            OVERRIDE_LABELS[o]
+            for o in report.overrides_ativos
+            if o != report.override_dominante
+        ]
+        also = f" ({', '.join(others)} also active)" if others else ""
+        sentences.append(
+            f"The {OVERRIDE_LABELS[report.override_dominante]} override has priority{also}."
+        )
+
+    physical = report.recomendacao_fisica
+    sizing = physical["sizing_pct"]
+    if sizing > 0:
+        physical_move = f"buy or originate {sizing:.0f}% of capacity"
+    elif sizing < 0:
+        physical_move = f"sell {-sizing:.0f}% of capacity"
+    else:
+        physical_move = "keep the physical position as it is"
+    sentences.append(f"Physical: {ACTION_LABELS[physical['acao']]}, {physical_move}.")
+
+    hedge = report.recomendacao_hedge
+    target = hedge["hedge_alvo_pct"]
+    delta = hedge["delta_pp"]
+    if delta > 0:
+        hedge_move = f"sell Chicago futures to lift the hedge from {target - delta:.0f}% to {target:.0f}%"
+    elif delta < 0:
+        hedge_move = (
+            f"buy back Chicago futures to lower the hedge from {target - delta:.0f}% "
+            f"to {target:.0f}%"
+        )
+    else:
+        hedge_move = f"no futures order today (desired hedge {target:.0f}%)"
+    sentences.append(f"Hedge: {ACTION_LABELS[hedge['acao']]}, {hedge_move}.")
+
+    if report.modulacao_aplicada:
+        sentences.append("Book limits flagged or trimmed this call.")
+
+    return " ".join(sentences)
 
 
 def override_chips(active: list[str]) -> None:

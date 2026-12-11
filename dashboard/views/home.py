@@ -5,6 +5,7 @@ from data import derive_market_inputs, load_history
 from ui import (
     card,
     contribution_waterfall,
+    explain_decision,
     hero,
     note,
     override_chips,
@@ -50,7 +51,7 @@ with col_actions:
 with col_wf:
     plot(contribution_waterfall(report.componentes, report.score_fisico))
 
-note(f"<b>Why:</b> {report.justificativa}")
+note(f"<b>Why:</b> {explain_decision(report)}")
 
 st.markdown("## How it works")
 

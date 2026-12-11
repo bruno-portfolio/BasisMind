@@ -17,6 +17,7 @@ from ui import (
     action_card,
     hedge_order_text,
     contribution_waterfall,
+    explain_decision,
     note,
     override_changed_action,
     override_chips,
@@ -299,5 +300,5 @@ with col_results:
     )
 
     with st.expander("Justification & JSON"):
-        st.markdown(f"_{report.justificativa}_")
+        st.markdown(f"_{explain_decision(report)}_")
         st.json(report.to_dict())
