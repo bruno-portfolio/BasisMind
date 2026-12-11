@@ -30,6 +30,11 @@ nav = st.navigation(
                 "views/market.py", title="Market Data", icon=":material/monitoring:"
             ),
             st.Page(
+                "views/history.py",
+                title="Decision History",
+                icon=":material/history:",
+            ),
+            st.Page(
                 "views/analysis.py", title="Sensitivity", icon=":material/query_stats:"
             ),
         ],

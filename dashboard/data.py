@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 import streamlit as st
 
@@ -8,8 +8,14 @@ from basismind.auxiliaries import (
     compute_chicago_metrics,
     compute_logistics_flag,
 )
+from basismind.book import BookState
 from basismind.competitiveness import compute_competitiveness
-from basismind.engine import MarketInputs
+from basismind.config import (
+    DEFAULT_HEDGE_META_PCT,
+    DEFAULT_LIMITE_LONG_PCT,
+    DEFAULT_LIMITE_SHORT_PCT,
+)
+from basismind.engine import DecisionReport, MarketInputs, run_decision_engine
 from basismind.lineup import calculate_var_semanal
 from basismind.mock_generator import MockMarketData, generate_6y_history
 from basismind.premium import calculate_percentile, get_regime, get_regime_months
@@ -74,6 +80,35 @@ def derive_market_inputs(history: list[MockMarketData]) -> MarketInputs:
         logistics_flag_active=logistics.is_active,
         logistics_reason=logistics.reason,
     )
+
+
+def simulate_decisions(
+    history: list[MockMarketData], start: date = date(2023, 1, 1)
+) -> list[tuple[float, DecisionReport]]:
+    """Runs the engine on every trading day from ``start`` with a stateful hedge.
+
+    The hedge starts at the target and each day's order becomes the next day's
+    current hedge; the physical exposure stays at the default flat book.
+
+    Returns:
+        One ``(hedge held after the day's order, report)`` pair per trading day.
+    """
+    hedge = DEFAULT_HEDGE_META_PCT
+    days = []
+    for i, day in enumerate(history):
+        if day.date < start:
+            continue
+        book = BookState(
+            exposicao_fisica_pct=0.0,
+            limite_long_pct=DEFAULT_LIMITE_LONG_PCT,
+            limite_short_pct=DEFAULT_LIMITE_SHORT_PCT,
+            hedge_atual_pct=hedge,
+            hedge_meta_pct=DEFAULT_HEDGE_META_PCT,
+        )
+        report = run_decision_engine(derive_market_inputs(history[: i + 1]), book)
+        hedge = round(hedge + report.recomendacao_hedge["delta_pp"], 1)
+        days.append((hedge, report))
+    return days
 
 
 SCENARIO_VALUES = {

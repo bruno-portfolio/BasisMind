@@ -119,3 +119,28 @@ def test_explain_decision_in_english(scenario, expected):
         assert fragment in text
     for portuguese in ("Fisico", "Drivers:", "Recomendacao", "OVERRIDE ATIVO", "|"):
         assert portuguese not in text
+
+
+def test_history_page_runs_without_exception():
+    at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=60)
+    at.run()
+    at.switch_page("views/history.py")
+    at.run()
+    assert not at.exception
+
+
+def test_simulated_history_is_stable_and_bounded():
+    days = data.simulate_decisions(data.generate_6y_history(seed=42))
+    rerun = data.simulate_decisions(data.generate_6y_history(seed=42))
+    assert [(h, r.to_dict()) for h, r in days] == [(h, r.to_dict()) for h, r in rerun]
+    held = [data.DEFAULT_HEDGE_META_PCT] + [h for h, _ in days]
+    for before, after, (_, report) in zip(held, held[1:], days):
+        assert 0.0 <= after <= 100.0
+        if report.recomendacao_hedge["delta_pp"] == 0:
+            assert after == before
+    years = len({r.data_referencia.year for _, r in days})
+    actions = [r.recomendacao_fisica["acao"] for _, r in days]
+    orders = sum(r.recomendacao_hedge["delta_pp"] != 0 for _, r in days)
+    assert len(days) == 522
+    assert orders / years <= 22
+    assert sum(a != b for a, b in zip(actions, actions[1:])) / years <= 61
