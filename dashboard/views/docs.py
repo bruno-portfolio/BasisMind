@@ -161,7 +161,7 @@ src/basismind/
 ├── validators.py       range/consistency/anomaly gates
 ├── pipeline.py         pluggable ingestion (CSV, manual, ...)
 ├── alerts.py           console / file / e-mail alerting
-└── mock_generator.py   3y synthetic market data (this app's source)
+└── mock_generator.py   6y synthetic market data (this app's source)
 ```
 
 ### Decision flow

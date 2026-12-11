@@ -10,9 +10,9 @@ from ui import AMBER, BLUE, GREEN, MUTED, ORANGE, RED, SURFACE, note, plot
 
 st.title("Market Data")
 st.caption(
-    "Three years of synthetic daily data with realistic seasonality, correlations "
-    "and volatility events — the same series that feeds the live decision on the "
-    "Overview page."
+    "Six years of synthetic daily data with smooth, illustrative seasonality, "
+    "correlations and volatility events — the same series that feeds the live "
+    "decision on the Overview page."
 )
 
 

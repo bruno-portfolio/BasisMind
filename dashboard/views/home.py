@@ -33,7 +33,7 @@ report = DecisionEngine().run(inputs)
 
 st.markdown("## Today's decision, live")
 st.caption(
-    f"Computed end-to-end right now: 3 years of synthetic market data → signal "
+    f"Computed end-to-end right now: 6 years of synthetic market data → signal "
     f"normalization (percentiles, z-scores, freight-adjusted spreads) → scoring → "
     f"overrides → recommendation. Reference date: {report.data_referencia}."
 )

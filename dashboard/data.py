@@ -1,20 +1,23 @@
+from datetime import timedelta
+
 import streamlit as st
 
 from basismind.auxiliaries import (
     calculate_var_percent,
     calculate_z_pace,
     compute_chicago_metrics,
+    compute_logistics_flag,
 )
 from basismind.competitiveness import compute_competitiveness
 from basismind.engine import MarketInputs
 from basismind.lineup import calculate_var_semanal
-from basismind.mock_generator import MockMarketData, generate_3y_history
+from basismind.mock_generator import MockMarketData, generate_6y_history
 from basismind.premium import calculate_percentile, get_regime, get_regime_months
 
 
 @st.cache_data
 def load_history() -> list[MockMarketData]:
-    return generate_3y_history(seed=42)
+    return generate_6y_history(seed=42)
 
 
 def derive_market_inputs(history: list[MockMarketData]) -> MarketInputs:
@@ -25,8 +28,11 @@ def derive_market_inputs(history: list[MockMarketData]) -> MarketInputs:
     var_lineup = calculate_var_semanal(current.lineup_liquido, week_ago.lineup_liquido)
 
     regime_months = get_regime_months(get_regime(dt))
+    premium_start = dt - timedelta(days=3 * 365)
     premium_history = [
-        d.premium_paranagua for d in history[:-1] if d.date.month in regime_months
+        d.premium_paranagua
+        for d in history[:-1]
+        if d.date.month in regime_months and d.date > premium_start
     ]
     percentil = calculate_percentile(current.premium_paranagua, premium_history)
 
@@ -34,11 +40,14 @@ def derive_market_inputs(history: list[MockMarketData]) -> MarketInputs:
         dt, current.fob_paranagua, current.fob_us_gulf
     )
 
-    week_number = dt.isocalendar()[1]
+    iso_year, iso_week, _ = dt.isocalendar()
+    weekly_exports = {
+        d.date.isocalendar()[:2]: d.exports_weekly_tons for d in history[:-1]
+    }
     same_week_prior_years = [
-        d.exports_weekly_tons
-        for d in history[:-1]
-        if d.date.isocalendar()[1] == week_number and d.date.year < dt.year
+        weekly_exports[(year, iso_week)]
+        for year in range(iso_year - 5, iso_year)
+        if (year, iso_week) in weekly_exports
     ]
     _, _, z_pace = calculate_z_pace(current.exports_weekly_tons, same_week_prior_years)
 
@@ -51,6 +60,8 @@ def derive_market_inputs(history: list[MockMarketData]) -> MarketInputs:
         week_ago.chicago_front,
     )
 
+    logistics = compute_logistics_flag(loading_rate=current.taxa_embarque)
+
     return MarketInputs(
         dt=dt,
         var_semanal_lineup=var_lineup,
@@ -60,8 +71,8 @@ def derive_market_inputs(history: list[MockMarketData]) -> MarketInputs:
         var_cambio_5d=var_cambio,
         chicago_percentile=chicago.percentile,
         chicago_is_spike=chicago.is_speculative_spike,
-        logistics_flag_active=False,
-        logistics_reason=None,
+        logistics_flag_active=logistics.is_active,
+        logistics_reason=logistics.reason,
     )
 
 
